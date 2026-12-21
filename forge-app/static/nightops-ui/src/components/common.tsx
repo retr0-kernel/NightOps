@@ -3,7 +3,7 @@ import Button from '@atlaskit/button/new';
 import SectionMessage from '@atlaskit/section-message';
 import { motion } from 'motion/react';
 import { errorMessage } from '../api/client';
-import { BootLog } from './fx';
+import { BootLog, useTilt } from './fx';
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return (
@@ -54,15 +54,19 @@ export function Card({
   /** Entrance stagger, in seconds. */
   delay?: number;
 }) {
+  const tilt = useTilt(2.2);
   return (
     <motion.section
       className={attention ? 'no-card attention' : 'no-card'}
-      initial={{ opacity: 0, y: 18, scale: 0.98, filter: 'blur(6px)' }}
+      style={tilt.style}
+      onPointerMove={tilt.onPointerMove}
+      onPointerLeave={tilt.onPointerLeave}
+      initial={{ opacity: 0, y: 28, scale: 0.97, filter: 'blur(8px)' }}
       animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-      exit={{ opacity: 0, y: -10, scale: 0.98 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 26, delay }}
-      whileHover={{ y: -2 }}
+      exit={{ opacity: 0, y: -16, scale: 0.97, filter: 'blur(6px)', transition: { duration: 0.25 } }}
+      transition={{ type: 'spring', stiffness: 200, damping: 24, delay }}
     >
+      <span className="no-card-spot" aria-hidden />
       <span className="no-card-sheen" aria-hidden />
       <div className="no-card-header">
         <h2 className="no-title">{title}</h2>

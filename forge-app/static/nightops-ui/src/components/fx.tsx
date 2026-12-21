@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion, useSpring, useTransform, type Variants } from 'motion/react';
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -178,3 +178,275 @@ export const listItemMotion = {
   exit: { opacity: 0, x: 12, height: 0, paddingTop: 0, paddingBottom: 0, transition: { duration: 0.25 } },
   transition: { type: 'spring' as const, stiffness: 380, damping: 32 },
 };
+
+/* ------------------------------------------------------------------ */
+/* Click sparks: neon burst + ring at every button/link click.         */
+/* ------------------------------------------------------------------ */
+interface Spark {
+  id: number;
+  x: number;
+  y: number;
+  hue: string;
+}
+
+const SPARK_COLORS = ['#39ff88', '#22e4ff', '#ff3dcb'];
+
+export function ClickSparks() {
+  const [sparks, setSparks] = useState<Spark[]>([]);
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    if (reduce) return;
+    let id = 0;
+    const onDown = (e: PointerEvent) => {
+      const el = (e.target as Element | null)?.closest?.('button, a, [role="button"], [role="option"]');
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      const spark = { id: ++id, x: e.clientX, y: e.clientY, hue: SPARK_COLORS[id % SPARK_COLORS.length] };
+      setSparks((s) => [...s.slice(-6), spark]);
+      window.setTimeout(() => setSparks((s) => s.filter((p) => p.id !== spark.id)), 700);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [reduce]);
+
+  return (
+    <div className="no-sparks" aria-hidden>
+      {sparks.map((s) => (
+        <div key={s.id} style={{ position: 'fixed', left: s.x, top: s.y }}>
+          <motion.span
+            className="no-spark-ring"
+            style={{ borderColor: s.hue }}
+            initial={{ scale: 0, opacity: 0.9 }}
+            animate={{ scale: 1, opacity: 0 }}
+            transition={{ duration: 0.55, ease: 'easeOut' }}
+          />
+          {Array.from({ length: 10 }, (_, i) => {
+            const a = (i / 10) * Math.PI * 2;
+            const d = 26 + (i % 3) * 10;
+            return (
+              <motion.span
+                key={i}
+                className="no-spark"
+                style={{ background: s.hue, boxShadow: `0 0 8px ${s.hue}` }}
+                initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                animate={{ x: Math.cos(a) * d, y: Math.sin(a) * d, scale: 0, opacity: 0 }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Full-screen scan sweep used on page transitions and chaos events.   */
+/* ------------------------------------------------------------------ */
+export function ScanSweep({ tone = 'green' }: { tone?: 'green' | 'red' }) {
+  return (
+    <motion.div
+      className={`no-sweep ${tone}`}
+      aria-hidden
+      initial={{ top: '-45%' }}
+      animate={{ top: '110%' }}
+      transition={{ duration: 0.85, ease: [0.65, 0, 0.35, 1] }}
+    />
+  );
+}
+
+/** Page-level transition: blur/scale in, with a scan sweep over the top. */
+export function PageTransition({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={id}
+        initial={{ opacity: 0, scale: 0.985, filter: 'blur(12px)', clipPath: 'inset(0 0 100% 0)' }}
+        animate={{ opacity: 1, scale: 1, filter: 'blur(0px)', clipPath: 'inset(0 0 0% 0)' }}
+        exit={{ opacity: 0, scale: 1.015, filter: 'blur(10px)', transition: { duration: 0.28 } }}
+        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <ScanSweep />
+        {children}
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+/** Directional slide for wizard steps (custom = +1 forward, -1 back). */
+export const stepVariants: Variants = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 80, rotateY: dir * -12, filter: 'blur(8px)' }),
+  center: {
+    opacity: 1,
+    x: 0,
+    rotateY: 0,
+    filter: 'blur(0px)',
+    transition: { type: 'spring', stiffness: 220, damping: 26 },
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir * -80,
+    rotateY: dir * 12,
+    filter: 'blur(8px)',
+    transition: { duration: 0.22, ease: 'easeIn' },
+  }),
+};
+
+/* ------------------------------------------------------------------ */
+/* Neon stepper with a travelling glow and drawn checkmarks.           */
+/* ------------------------------------------------------------------ */
+export function NeonStepper({ steps, current }: { steps: string[]; current: number }) {
+  const pct = steps.length > 1 ? (current / (steps.length - 1)) * 100 : 0;
+  return (
+    <ol className="no-stepper" aria-label="Setup progress">
+      <div className="no-stepper-track" aria-hidden>
+        <motion.div
+          className="no-stepper-beam"
+          initial={false}
+          animate={{ width: `${pct}%` }}
+          transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+        />
+      </div>
+      {steps.map((label, i) => {
+        const state = i < current ? 'done' : i === current ? 'current' : 'todo';
+        return (
+          <li key={label} className={`no-step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+            <motion.span
+              className="no-step-node"
+              initial={false}
+              animate={{ scale: state === 'current' ? 1.15 : 1 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 18 }}
+            >
+              {state === 'current' && (
+                <motion.span layoutId="no-step-glow" className="no-step-glow" transition={{ type: 'spring', stiffness: 260, damping: 24 }} />
+              )}
+              {state === 'done' ? (
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
+                  <motion.path
+                    d="M5 12.5l4.5 4.5L19 7.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.4, ease: 'easeOut' }}
+                  />
+                </svg>
+              ) : (
+                <span>{String(i + 1).padStart(2, '0')}</span>
+              )}
+            </motion.span>
+            <span className="no-step-label">{label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 3D tilt + cursor spotlight, used by Card.                           */
+/* ------------------------------------------------------------------ */
+export function useTilt(max = 3) {
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const cfg = { stiffness: 200, damping: 22, mass: 0.6 };
+  const rotateX = useSpring(useTransform(py, [0, 1], [max, -max]), cfg);
+  const rotateY = useSpring(useTransform(px, [0, 1], [-max, max]), cfg);
+  const reduce = useReducedMotion();
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    e.currentTarget.style.setProperty('--mx', `${x * 100}%`);
+    e.currentTarget.style.setProperty('--my', `${y * 100}%`);
+    if (!reduce) {
+      px.set(x);
+      py.set(y);
+    }
+  };
+  const onPointerLeave = () => {
+    px.set(0.5);
+    py.set(0.5);
+  };
+  return { style: { rotateX, rotateY, transformPerspective: 1200 }, onPointerMove, onPointerLeave };
+}
+
+/* ------------------------------------------------------------------ */
+/* "Incident injected" glitch flash, triggered from anywhere.          */
+/* ------------------------------------------------------------------ */
+const ALERT_EVENT = 'nightops:alert-flash';
+
+export function flashAlert(text: string) {
+  window.dispatchEvent(new CustomEvent(ALERT_EVENT, { detail: text }));
+}
+
+export function AlertFlash() {
+  const [flash, setFlash] = useState<{ id: number; text: string }>();
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    let id = 0;
+    let t = 0;
+    const on = (e: Event) => {
+      if (reduce) return;
+      setFlash({ id: ++id, text: String((e as CustomEvent).detail ?? '') });
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setFlash(undefined), 1100);
+    };
+    window.addEventListener(ALERT_EVENT, on);
+    return () => {
+      window.removeEventListener(ALERT_EVENT, on);
+      window.clearTimeout(t);
+    };
+  }, [reduce]);
+
+  return (
+    <AnimatePresence>
+      {flash && (
+        <motion.div
+          key={flash.id}
+          className="no-alert-flash"
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0.6, 1, 0] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1.05, times: [0, 0.08, 0.2, 0.3, 1] }}
+        >
+          <ScanSweep tone="red" />
+          <motion.div
+            className="no-alert-text"
+            initial={{ scale: 1.4, letterSpacing: '0.6em', opacity: 0 }}
+            animate={{ scale: 1, letterSpacing: '0.18em', opacity: 1, x: [0, -6, 5, -3, 0] }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          >
+            ⚠ {flash.text}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Slides a new value in from below whenever `value` changes. */
+export function SwapText({ value, children }: { value: string | number; children?: ReactNode }) {
+  return (
+    <span className="no-swap">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={String(value)}
+          initial={{ y: '100%', opacity: 0, filter: 'blur(4px)' }}
+          animate={{ y: '0%', opacity: 1, filter: 'blur(0px)' }}
+          exit={{ y: '-100%', opacity: 0, filter: 'blur(4px)' }}
+          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+          style={{ display: 'inline-block' }}
+        >
+          {children ?? value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}

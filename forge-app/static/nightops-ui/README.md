@@ -73,7 +73,13 @@ src/
   - `StatusBar`: the HUD clock and counters.
   - `BootLog`: loading states.
   - `listItemMotion`: enter/exit/reflow for incidents, approvals and the timeline.
-- Cards spring in with a stagger. Active incident statuses pulse, and the approvals card "alarms".
+  - `PageTransition` + `ScanSweep`: the wizard → console switch animates out, then in (blur, clip-path reveal, scan line).
+  - `NeonStepper` + `stepVariants`: wizard stepper with a travelling glow (`layoutId`), a progress beam and drawn checkmarks. Steps slide in 3D in the direction of Next/Back.
+  - `ClickSparks`: a neon particle burst and ring on every button/link press.
+  - `useTilt`: card 3D tilt plus a cursor spotlight.
+  - `AlertFlash` / `flashAlert()`: a red full-screen "INCIDENT INJECTED" glitch when chaos is fired.
+  - `SwapText`: HUD counters roll when they change.
+- Cards spring in with a stagger, and status lozenges pop when the status changes. The HUD has drifting aurora blobs. Active incident statuses pulse, and the approvals card "alarms".
 - Respects `prefers-reduced-motion`: `MotionConfig reducedMotion="user"`, CSS animations are switched off and the matrix rain is hidden.
 
 ## Forge iframe boot

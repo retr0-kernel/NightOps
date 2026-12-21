@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Button from '@atlaskit/button/new';
-import { ProgressTracker, type Stages } from '@atlaskit/progress-tracker';
+import { AnimatePresence, motion } from 'motion/react';
 import SectionMessage from '@atlaskit/section-message';
 import Select from '@atlaskit/select';
 import Textfield from '@atlaskit/textfield';
@@ -11,7 +11,7 @@ import { usePolling } from '../../hooks/usePolling';
 import { Card, Loading, WarningBanner } from '../../components/common';
 import { SafeLink } from '../../components/SafeLink';
 import { WorkerConnectForm } from './WorkerConnectForm';
-import { GlitchTitle } from '../../components/fx';
+import { GlitchTitle, NeonStepper, ScanSweep, stepVariants } from '../../components/fx';
 
 const STEPS = ['Jira project', 'Confluence space', 'Seed runbooks', 'Demo Worker'];
 
@@ -86,7 +86,12 @@ export default function SetupWizard({
   onSetupSaved: () => void;
   onDone: (hints?: ChaosHint[]) => void;
 }) {
-  const [step, setStep] = useState(initialStep);
+  const [step, setStepRaw] = useState(initialStep);
+  const [dir, setDir] = useState(1);
+  const setStep = (n: number) => {
+    setDir(n >= step ? 1 : -1);
+    setStepRaw(n);
+  };
   const [projectKey, setProjectKey] = useState('');
   const [spaceKey, setSpaceKey] = useState('');
   const [seeded, setSeeded] = useState<SetupResult>();
@@ -104,13 +109,6 @@ export default function SetupWizard({
     onSetupSaved();
   });
 
-  const stages: Stages = STEPS.map((label, i) => ({
-    id: label,
-    label,
-    percentageComplete: i < step ? 100 : 0,
-    status: i < step ? 'visited' : i === step ? 'current' : 'unvisited',
-  }));
-
   const listError = (e: unknown) => (e ? 'unavailable' : undefined);
 
   return (
@@ -119,8 +117,12 @@ export default function SetupWizard({
         <GlitchTitle text="🌙 Set up NightOps" />
         <p className="no-subtle">Four quick steps, then you can break things and watch NightOps fix them.</p>
       </div>
-      <ProgressTracker items={stages} />
+      <NeonStepper steps={STEPS} current={step} />
 
+      <div className="no-step-stage">
+      <AnimatePresence mode="wait" custom={dir} initial={false}>
+      <motion.div key={step} custom={dir} variants={stepVariants} initial="enter" animate="center" exit="exit" style={{ position: 'relative' }}>
+      <ScanSweep />
       {step === 0 && (
         <Card title="1 · Pick the Jira project for incidents">
           {projects.loading ? (
@@ -241,6 +243,9 @@ export default function SetupWizard({
           />
         </Card>
       )}
+      </motion.div>
+      </AnimatePresence>
+      </div>
     </div>
   );
 }
