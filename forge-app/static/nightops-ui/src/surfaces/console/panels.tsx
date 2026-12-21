@@ -26,7 +26,7 @@ import { Card, EmptyBlock, ErrorState, formatDateTime, formatTime, Loading } fro
 import { HandoverSummary } from '../../components/HandoverSummary';
 import { SafeLink } from '../../components/SafeLink';
 import { TimelineList } from '../../components/TimelineList';
-import { listItemMotion } from '../../components/fx';
+import { flashAlert, listItemMotion } from '../../components/fx';
 
 const DEFAULT_CHAOS: { scenario: ChaosScenario; icon: string; label: string }[] = [
   { scenario: 'worker-down', icon: '💥', label: 'Crash payment-worker' },
@@ -56,6 +56,7 @@ export function DemoControls({
         setError(res.message || 'NightOps did not accept that scenario. Try again in a moment.');
         return;
       }
+      flashAlert(`INCIDENT INJECTED · ${scenario.toUpperCase()}`);
       showFlag({
         title: `${label}: incident started`,
         description: res.message ?? 'Watch it move through the incident list and timeline.',
@@ -284,7 +285,7 @@ export function IncidentsPanel({ incidents, error }: { incidents?: ActiveInciden
       <ul className="no-list">
         <AnimatePresence initial={false}>
         {incidents.map((i) => (
-          <motion.li key={i.id} {...listItemMotion}>
+          <motion.li key={i.id} {...listItemMotion} whileHover={{ x: 4 }}>
             <div className="no-stack tight" style={{ gap: 4 }}>
               <div className="no-row between">
                 <div className="no-row">

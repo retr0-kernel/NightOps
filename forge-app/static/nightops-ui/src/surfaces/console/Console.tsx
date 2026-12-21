@@ -8,7 +8,7 @@ import { call, errorMessage } from '../../api/client';
 import { openExternal } from '../../api/context';
 import type { ActiveIncidentRow, AuditEvent, ChaosHint, PendingApproval, SetupStatus } from '../../api/types';
 import { ErrorState, Loading } from '../../components/common';
-import { GlitchTitle, StatusBar } from '../../components/fx';
+import { GlitchTitle, PageTransition, StatusBar, SwapText } from '../../components/fx';
 import { isPlaceholderUrl } from '../../components/SafeLink';
 import { useAction } from '../../hooks/useAction';
 import { usePolling } from '../../hooks/usePolling';
@@ -110,7 +110,9 @@ function MainConsole({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="no-stack tight" style={{ gap: 6 }}>
+        <span className="no-aurora a" aria-hidden />
+        <span className="no-aurora b" aria-hidden />
+        <div className="no-stack tight" style={{ gap: 6, position: 'relative' }}>
           <div className="no-row" style={{ gap: 12 }}>
             <GlitchTitle text="🌙 Night Console" />
             {status.workerConnected ? (
@@ -127,12 +129,15 @@ function MainConsole({
             items={[
               ...(status.projectKey ? [{ label: 'JIRA', value: status.projectKey }] : []),
               ...(status.confluenceSpaceKey ? [{ label: 'CONFLUENCE', value: status.confluenceSpaceKey }] : []),
-              { label: 'ACTIVE', value: live$?.incidents?.filter((i) => i.status !== 'resolved' && i.status !== 'escalated').length ?? '—' },
-              { label: 'APPROVALS', value: live$?.approvals?.length ?? '—' },
+              {
+                label: 'ACTIVE',
+                value: <SwapText value={live$?.incidents?.filter((i) => i.status !== 'resolved' && i.status !== 'escalated').length ?? '—'} />,
+              },
+              { label: 'APPROVALS', value: <SwapText value={live$?.approvals?.length ?? '—'} /> },
             ]}
           />
         </div>
-        <div className="no-row">
+        <div className="no-row" style={{ position: 'relative' }}>
           {!status.workerConnected && (
             <Button appearance="subtle" onClick={() => setConnectOpen(true)}>
               Connect Worker
@@ -245,35 +250,36 @@ export default function Console() {
   const status = setup.data;
   const showWizard = wizardOpen ?? !status.setupComplete;
 
-  if (showWizard || !status.setupComplete) {
-    return (
-      <SetupWizard
-        suggestedWorkerBaseUrl={status.suggestedWorkerBaseUrl}
-        workerInitialUrl={status.workerBaseUrl ?? status.suggestedWorkerBaseUrl}
-        onSetupSaved={() => {
-          setWizardOpen(true);
-          refreshSetup();
-        }}
-        onDone={(h) => {
-          if (h) {
-            setHints(h);
-            showFlag({ title: 'Demo Worker connected', appearance: 'success', isAutoDismiss: true });
-          }
-          setWizardOpen(false);
-          refreshSetup();
-        }}
-      />
-    );
-  }
-
+  const wizard = showWizard || !status.setupComplete;
   return (
-    <>
-      {setup.error !== undefined && (
-        <div className="no-root" style={{ paddingBottom: 0 }}>
-          <SectionMessage appearance="warning">{`Setup status is stale: ${errorMessage(setup.error)}`}</SectionMessage>
-        </div>
+    <PageTransition id={wizard ? 'wizard' : 'console'}>
+      {wizard ? (
+        <SetupWizard
+          suggestedWorkerBaseUrl={status.suggestedWorkerBaseUrl}
+          workerInitialUrl={status.workerBaseUrl ?? status.suggestedWorkerBaseUrl}
+          onSetupSaved={() => {
+            setWizardOpen(true);
+            refreshSetup();
+          }}
+          onDone={(h) => {
+            if (h) {
+              setHints(h);
+              showFlag({ title: 'Demo Worker connected', appearance: 'success', isAutoDismiss: true });
+            }
+            setWizardOpen(false);
+            refreshSetup();
+          }}
+        />
+      ) : (
+        <>
+          {setup.error !== undefined && (
+            <div className="no-root" style={{ paddingBottom: 0 }}>
+              <SectionMessage appearance="warning">{`Setup status is stale: ${errorMessage(setup.error)}`}</SectionMessage>
+            </div>
+          )}
+          <MainConsole status={status} hints={hints} onHints={setHints} refreshSetup={refreshSetup} />
+        </>
       )}
-      <MainConsole status={status} hints={hints} onHints={setHints} refreshSetup={refreshSetup} />
-    </>
+    </PageTransition>
   );
 }

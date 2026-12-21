@@ -5,7 +5,7 @@ import SectionMessage from '@atlaskit/section-message';
 import { getAppContext, MODULES, type AppContext } from './api/context';
 import { USE_MOCK } from './api/client';
 import { ErrorState, Loading } from './components/common';
-import { MatrixRain } from './components/fx';
+import { AlertFlash, ClickSparks, MatrixRain } from './components/fx';
 import Console from './surfaces/console/Console';
 import IssuePanel from './surfaces/IssuePanel';
 import HandoverMacro from './surfaces/HandoverMacro';
@@ -43,6 +43,8 @@ export default function App() {
     <FlagsProvider>
       {/* Full-screen rain only on the console; panels and macros stay calm. */}
       {ctx && (ctx.moduleKey === MODULES.console || ctx.moduleKey === MODULES.project) && <MatrixRain />}
+      <ClickSparks />
+      <AlertFlash />
       {USE_MOCK && <div className="no-mock-banner">[MOCK] bridge offline: data is simulated in the browser.</div>}
       {error ? (
         <div className="no-root">

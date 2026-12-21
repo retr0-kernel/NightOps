@@ -1,5 +1,6 @@
 import Lozenge from '@atlaskit/lozenge';
 import Tooltip from '@atlaskit/tooltip';
+import { motion } from 'motion/react';
 import type {
   HandoverOutcome,
   IncidentStatus,
@@ -29,8 +30,18 @@ export function StatusLozenge({ status }: { status?: IncidentStatus | string }) 
       {s.label}
     </Lozenge>
   );
-  if (status && ACTIVE.has(status)) return <span className={status === 'awaiting_approval' ? 'no-pulse warn' : 'no-pulse'}>{lozenge}</span>;
-  return lozenge;
+  const cls = status && ACTIVE.has(status) ? (status === 'awaiting_approval' ? 'no-pulse warn' : 'no-pulse') : 'no-pop';
+  return (
+    <motion.span
+      key={status}
+      className={cls}
+      initial={{ scale: 0.4, opacity: 0, filter: 'brightness(3)' }}
+      animate={{ scale: 1, opacity: 1, filter: 'brightness(1)' }}
+      transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+    >
+      {lozenge}
+    </motion.span>
+  );
 }
 
 const LEVEL: Record<RemediationLevel, { label: string; appearance: Appearance; tip: string }> = {
