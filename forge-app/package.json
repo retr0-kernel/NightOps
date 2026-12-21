@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "lint": "eslint src/",
     "typecheck": "tsc --noEmit",
-    "build:ui": "npm --prefix static/nightops-ui run build",
+    "build:ui": "npm --prefix static/nightops-ui ci && npm --prefix static/nightops-ui run build",
     "deploy": "npm run build:ui && forge deploy",
-    "deploy:forge": "forge deploy"
+    "deploy:approve": "npm run build:ui && forge deploy -e development --approve MAJOR_VERSION_RULE SYSTEM_USER_CHANGE_RULE",
+    "deploy:forge": "forge deploy",
+    "test": "npm run typecheck && node --import tsx --test src/**/*.test.ts"
   },
   "dependencies": {
     "@forge/api": "^6.0.0",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
     "typescript": "^5.7.0"
   }
 }

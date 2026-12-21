@@ -26,13 +26,19 @@ export interface SetupStatus {
   confluenceSpaceKey?: string;
   runbookPageIds?: string[];
   workerBaseUrl?: string;
+  suggestedWorkerBaseUrl?: string;
+  handoverParentUrl?: string;
+  /** Present after Worker connect — use for `NIGHTOPS_CLOUD_ID` smoke tests */
+  cloudId?: string;
+  chaosHints?: ChaosHint[];
 }
 
 export interface SetupResult {
   ok: boolean;
-  projectKey: string;
-  runbookUrls: { title: string; url: string }[];
-  handoverParentUrl: string;
+  error?: string;
+  projectKey?: string;
+  runbookUrls?: { title: string; url: string }[];
+  handoverParentUrl?: string;
 }
 
 export interface ChaosHint {

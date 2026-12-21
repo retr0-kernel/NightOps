@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from '@atlaskit/button/new';
 import { useFlags } from '@atlaskit/flag';
 import Lozenge from '@atlaskit/lozenge';
@@ -186,7 +186,7 @@ function MainConsole({
             <ModalBody>
               <div style={{ paddingBottom: 16 }}>
                 <WorkerConnectForm
-                  initialUrl={status.workerBaseUrl}
+                  initialUrl={status.workerBaseUrl ?? status.suggestedWorkerBaseUrl}
                   onConnected={(h) => {
                     onHints(h);
                     setConnectOpen(false);
@@ -212,6 +212,10 @@ export default function Console() {
   const { showFlag } = useFlags();
   const refreshSetup = useCallback(() => void setup.refresh(), [setup.refresh]);
 
+  useEffect(() => {
+    if (setup.data?.chaosHints?.length) setHints(setup.data.chaosHints);
+  }, [setup.data?.chaosHints]);
+
   if (!setup.data) {
     if (setup.error)
       return (
@@ -228,6 +232,8 @@ export default function Console() {
   if (showWizard || !status.setupComplete) {
     return (
       <SetupWizard
+        suggestedWorkerBaseUrl={status.suggestedWorkerBaseUrl}
+        workerInitialUrl={status.workerBaseUrl ?? status.suggestedWorkerBaseUrl}
         onSetupSaved={() => {
           setWizardOpen(true);
           refreshSetup();

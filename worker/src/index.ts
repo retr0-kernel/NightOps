@@ -9,6 +9,7 @@ import {
   remediateRollback,
 } from './state';
 import { forwardAlert } from './alerts';
+import { buildA2aJsonRpcResponse, type JsonRpcRequest } from './a2a';
 
 export interface Env {
   TENANTS: KVNamespace;
@@ -29,6 +30,22 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, '') || '/';
+
+    if (path === '/' && request.method === 'GET') {
+      return json({
+        service: 'nightops-demo-worker',
+        ok: true,
+        hint: 'API-only host for NightOps Forge app — connect from Night Console, do not open in browser for demos.',
+        endpoints: {
+          health: 'GET /health?cloudId=<site-cloud-id>',
+          register: 'POST /register (Forge only)',
+          chaos: 'POST /chaos/worker-down|bad-deploy|unknown?cloudId=…',
+          a2a: 'POST /a2a/json-rpc',
+        },
+        cloudId:
+          'After Connect Worker in Night Console, copy from connectDemoWorker response or getSetupStatus.cloudId',
+      });
+    }
 
     if (path === '/health' && request.method === 'GET') {
       const cloudId = cloudIdFromUrl(url);
@@ -92,6 +109,10 @@ export default {
       return handleRemediate(request, env, 'rollback');
     }
 
+    if ((path === '/a2a' || path === '/a2a/json-rpc') && request.method === 'POST') {
+      return handleA2a(request);
+    }
+
     return json({ error: 'not found' }, 404);
   },
 };
@@ -122,4 +143,14 @@ async function handleRemediate(
       ? await remediateRestart(env.TENANTS, payload.cloudId, payload.service)
       : await remediateRollback(env.TENANTS, payload.cloudId, payload.service);
   return json({ ok: true, status: state.status, services: state.services });
+}
+
+async function handleA2a(request: Request): Promise<Response> {
+  let body: JsonRpcRequest;
+  try {
+    body = (await request.json()) as JsonRpcRequest;
+  } catch {
+    return json({ jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null }, 400);
+  }
+  return json(buildA2aJsonRpcResponse(body));
 }

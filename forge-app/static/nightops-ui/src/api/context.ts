@@ -1,4 +1,6 @@
 import { USE_MOCK } from './client';
+import { bridgeGetContext, bridgeOpen, primeForgeBridge } from './bridge';
+export { TimeoutError } from '../utils/timeout';
 
 export const MODULES = {
   console: 'nightops-console',
@@ -20,9 +22,8 @@ export async function getAppContext(): Promise<AppContext> {
       issueKey: q.get('issueKey') ?? 'NOPS-42',
     };
   }
-  const { view } = await import('@forge/bridge');
-  const ctx = await view.getContext();
-  const ext = (ctx.extension ?? {}) as { issue?: { key?: string } };
+  const ctx = await bridgeGetContext<{ moduleKey: string; extension?: { issue?: { key?: string } } }>();
+  const ext = ctx.extension ?? {};
   return { moduleKey: ctx.moduleKey, issueKey: ext.issue?.key };
 }
 
@@ -34,16 +35,10 @@ export async function enableTheme(): Promise<void> {
     await setGlobalTheme({ colorMode });
     return;
   }
-  const { view } = await import('@forge/bridge');
-  await view.theme.enable();
+  await primeForgeBridge();
 }
 
 /** Opens a URL in a new tab; inside Forge the iframe must go through the bridge router. */
 export async function openExternal(url: string): Promise<void> {
-  if (USE_MOCK) {
-    window.open(url, '_blank', 'noopener,noreferrer');
-    return;
-  }
-  const { router } = await import('@forge/bridge');
-  await router.open(url);
+  await bridgeOpen(url);
 }

@@ -24,14 +24,26 @@ export type AuditEventType =
   | 'handover'
   | 'system';
 
+export interface RunbookRef {
+  service: string;
+  title: string;
+  pageId: string;
+  url: string;
+}
+
 export interface NightOpsConfig {
   setupComplete: boolean;
   workerConnected: boolean;
   projectKey?: string;
   confluenceSpaceKey?: string;
+  confluenceSpaceId?: string;
+  handoverParentPageId?: string;
+  handoverParentUrl?: string;
+  runbooks?: RunbookRef[];
   runbookPageIds?: string[];
   workerBaseUrl?: string;
   cloudId?: string;
+  siteUrl?: string;
 }
 
 export interface AlertPayload {

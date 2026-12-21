@@ -13,6 +13,7 @@ import { enqueueIncidentJob } from '../queue/incidentQueue';
 import { signHmacSha256 } from '../utils/crypto';
 import { kvs } from '@forge/kvs';
 import { KVS_ISSUE_MAP_PREFIX, KVS_SECRET_ALERT_HMAC } from '../storage/keys';
+import { commentOnIssue, createNightOpsIssue } from '../services/jiraIssues';
 
 async function getAlertSecret(): Promise<string | undefined> {
   try {
@@ -20,6 +21,32 @@ async function getAlertSecret(): Promise<string | undefined> {
   } catch {
     return undefined;
   }
+}
+
+async function ensureJiraIssue(incident: IncidentRecord, investigation: Awaited<ReturnType<typeof runInvestigation>>): Promise<void> {
+  const config = await getConfig();
+  if (!config.setupComplete || !config.projectKey) {
+    await appendAudit({
+      type: 'system',
+      title: 'Skipped Jira issue — setup incomplete',
+      incidentId: incident.id,
+    });
+    return;
+  }
+
+  const created = await createNightOpsIssue(config, incident, investigation);
+  if (!created) {
+    await appendAudit({
+      type: 'system',
+      title: 'Failed to create Jira issue',
+      detail: 'Check write:jira-work and project permissions.',
+      incidentId: incident.id,
+    });
+    return;
+  }
+
+  incident.jiraKey = created.key;
+  await kvs.set(`${KVS_ISSUE_MAP_PREFIX}${created.key}`, incident.id);
 }
 
 export async function processIncident(incidentId: string): Promise<void> {
@@ -36,8 +63,9 @@ export async function processIncident(incidentId: string): Promise<void> {
   incident.wakeScore = Math.round((1 - investigation.confidence) * 100);
   const { enrichIncidentMeta } = await import('../utils/wakeReason');
   enrichIncidentMeta(incident);
-  incident.jiraKey = `${config.projectKey || 'NOPS'}-${incident.id.slice(-4).toUpperCase()}`;
-  await kvs.set(`${KVS_ISSUE_MAP_PREFIX}${incident.jiraKey}`, incident.id);
+
+  await ensureJiraIssue(incident, investigation);
+
   incident.status = 'remediating';
   incident.updatedAt = new Date().toISOString();
   await saveIncident(incident);
@@ -64,9 +92,11 @@ export async function processIncident(incidentId: string): Promise<void> {
     approvals.unshift(approval);
     await saveApprovals(approvals);
     incident.status = 'awaiting_approval';
-    const { enrichIncidentMeta } = await import('../utils/wakeReason');
     enrichIncidentMeta(incident);
     await saveIncident(incident);
+    if (incident.jiraKey) {
+      await commentOnIssue(incident.jiraKey, 'NightOps: awaiting rollback approval in Console.');
+    }
     await appendAudit({
       type: 'system',
       title: 'Waiting for rollback approval',
@@ -78,6 +108,9 @@ export async function processIncident(incidentId: string): Promise<void> {
   if (level === 'L4') {
     incident.status = 'escalated';
     await saveIncident(incident);
+    if (incident.jiraKey) {
+      await commentOnIssue(incident.jiraKey, 'NightOps: escalated to human — low confidence / unknown pattern.');
+    }
     await appendAudit({
       type: 'escalate',
       title: 'Escalated to service owner',
@@ -96,7 +129,7 @@ async function remediateIncident(incident: IncidentRecord, workerConnected: bool
   if (workerConnected && incident.investigation?.proposedLevel === 'L1') {
     const config = await getConfig();
     const secret = await getAlertSecret();
-    if (config.workerBaseUrl && secret) {
+    if (config.workerBaseUrl && secret && config.cloudId) {
       incident.remediationMode = 'live';
       const path =
         incident.scenario === 'bad-deploy' || incident.service === 'checkout-api'
@@ -115,11 +148,9 @@ async function remediateIncident(incident: IncidentRecord, workerConnected: bool
         });
         if (!res.ok) {
           await remediateSimulated(incident);
-          return;
         }
       } catch {
         await remediateSimulated(incident);
-        return;
       }
     } else {
       await remediateSimulated(incident);
@@ -172,6 +203,9 @@ export async function verifyIncident(incidentId: string): Promise<void> {
     incident.status = 'resolved';
     incident.resolvedAt = new Date().toISOString();
     await saveIncident(incident);
+    if (incident.jiraKey) {
+      await commentOnIssue(incident.jiraKey, 'NightOps: verify succeeded — incident resolved.');
+    }
     await appendAudit({
       type: 'verify',
       title: `Verified healthy: ${incident.service}`,
@@ -183,6 +217,9 @@ export async function verifyIncident(incidentId: string): Promise<void> {
   if (incident.verifyAttempts >= incident.maxVerifyAttempts) {
     incident.status = 'escalated';
     await saveIncident(incident);
+    if (incident.jiraKey) {
+      await commentOnIssue(incident.jiraKey, 'NightOps: verify loop exhausted — escalated.');
+    }
     await appendAudit({
       type: 'escalate',
       title: 'Verify loop exhausted',

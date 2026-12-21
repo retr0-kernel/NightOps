@@ -1,4 +1,5 @@
 import type { Req, Res, ResolverName } from './types';
+import { bridgeInvoke } from './bridge';
 
 export const USE_MOCK = import.meta.env.VITE_MOCK_BRIDGE === 'true';
 
@@ -29,8 +30,7 @@ async function rawInvoke(name: ResolverName, payload: unknown): Promise<unknown>
     const { mockInvoke } = await import('../mocks/bridge');
     return mockInvoke(name, payload);
   }
-  const { invoke } = await import('@forge/bridge');
-  return invoke(name, (payload ?? {}) as Record<string, unknown>);
+  return bridgeInvoke(name, (payload ?? {}) as Record<string, unknown>);
 }
 
 /** Typed wrapper around `invoke()`. Throws ApiError for hard errors and thrown resolver errors. */

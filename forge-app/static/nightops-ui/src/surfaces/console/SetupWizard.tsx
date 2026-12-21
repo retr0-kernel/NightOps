@@ -74,10 +74,14 @@ function KeyPicker({
 
 export default function SetupWizard({
   initialStep = 0,
+  suggestedWorkerBaseUrl,
+  workerInitialUrl,
   onSetupSaved,
   onDone,
 }: {
   initialStep?: number;
+  suggestedWorkerBaseUrl?: string;
+  workerInitialUrl?: string;
   onSetupSaved: () => void;
   onDone: (hints?: ChaosHint[]) => void;
 }) {
@@ -86,15 +90,15 @@ export default function SetupWizard({
   const [spaceKey, setSpaceKey] = useState('');
   const [seeded, setSeeded] = useState<SetupResult>();
 
-  const projects = usePolling(() => call('listJiraProjects', {}), { enabled: false });
-  const spaces = usePolling(() => call('listConfluenceSpaces', {}), { enabled: false });
+  const projects = usePolling(() => call('listJiraProjects', {}), { enabled: step === 0 });
+  const spaces = usePolling(() => call('listConfluenceSpaces', {}), { enabled: step === 1 });
 
   const seed = useAction(async () => {
     const res = await call('setupNightOpsDemo', {
       projectKey: projectKey || undefined,
       confluenceSpaceKey: spaceKey,
     });
-    if (!res.ok) throw new Error('setup failed');
+    if (!res.ok) throw new Error(res.error ?? 'Setup failed');
     setSeeded(res);
     onSetupSaved();
   });
@@ -181,14 +185,19 @@ export default function SetupWizard({
                     NightOps will file incidents in <strong>{seeded.projectKey}</strong> and use these runbooks:
                   </span>
                   <ul className="no-bullets">
-                    {seeded.runbookUrls.map((r) => (
+                    {(seeded.runbookUrls ?? []).map((r) => (
                       <li key={r.title}>
                         <SafeLink href={r.url}>{r.title}</SafeLink>
                       </li>
                     ))}
                   </ul>
                   <span>
-                    Handovers go under: <SafeLink href={seeded.handoverParentUrl}>Night shift handovers</SafeLink>
+                    Handovers go under:{' '}
+                    {seeded.handoverParentUrl ? (
+                      <SafeLink href={seeded.handoverParentUrl}>Night shift handovers</SafeLink>
+                    ) : (
+                      'NightOps parent page in Confluence'
+                    )}
                   </span>
                 </div>
               </SectionMessage>
@@ -224,7 +233,11 @@ export default function SetupWizard({
 
       {step === 3 && (
         <Card title="4 · Connect the Demo Worker (optional)">
-          <WorkerConnectForm onConnected={(hints) => onDone(hints)} onSkip={() => onDone()} />
+          <WorkerConnectForm
+            initialUrl={workerInitialUrl ?? suggestedWorkerBaseUrl}
+            onConnected={(hints) => onDone(hints)}
+            onSkip={() => onDone()}
+          />
         </Card>
       )}
     </div>

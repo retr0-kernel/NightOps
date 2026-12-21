@@ -25,6 +25,138 @@ modules:
     - key: incident-consumer
       queue: incident-jobs
       function: process-incident-fn
+  rovo:agent:
+    - key: nightops-investigator
+      name: NightOps Investigator
+      description: Overnight on-call teammate with runbook and incident context from your site.
+      prompt: >
+        You are NightOps Investigator. You help engineers understand overnight incidents using the same
+        investigation engine as the NightOps Console. Use search-runbooks and search-past-incidents before
+        recommending fixes. Use incident-brief when the user is viewing a Jira issue. Use simulate-incident
+        only when they explicitly want a demo scenario. Summarize confidence, level (L1-L4), and whether
+        humans were woken.
+      conversationStarters:
+        - What runbooks exist for payment-worker?
+        - Summarize open NightOps incidents
+        - What happened on this Jira issue?
+        - Simulate a worker-down incident for demo
+      actions:
+        - nightops-search-runbooks
+        - nightops-investigate-service
+        - nightops-incident-brief
+        - nightops-list-open-incidents
+        - nightops-simulate-incident
+        - nightops-get-handover
+  rovo:agentConnector:
+    - key: nightops-field-agent
+      name: NightOps Field Agent
+      description: Remote assignable agent (A2A on Cloudflare Worker) for overnight incident work.
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      productContexts:
+        - jira
+      protocols:
+        agent2Agent:
+          version: "1.0"
+          jsonRpcTransport:
+            endpoint: nightops-a2a-endpoint
+  rovo:mcp:
+    - key: nightops-mcp
+      name: NightOps MCP
+      tools:
+        - nightops-simulate-incident
+        - nightops-list-open-incidents
+        - nightops-approve-remediation
+        - nightops-get-handover
+        - nightops-search-runbooks
+        - nightops-investigate-service
+  action:
+    - key: nightops-simulate-incident
+      name: Simulate incident
+      function: rovo-simulate
+      actionVerb: TRIGGER
+      description: Enqueue a NightOps demo incident (worker-down, bad-deploy, or unknown).
+      inputs:
+        scenario:
+          title: Scenario
+          type: string
+          required: true
+          description: worker-down, bad-deploy, or unknown
+    - key: nightops-list-open-incidents
+      name: List open incidents
+      function: rovo-list-open
+      actionVerb: GET
+      description: List active NightOps incidents and statuses.
+      inputs:
+        limit:
+          title: Max rows
+          type: integer
+          required: false
+          description: Optional cap (default all open)
+    - key: nightops-approve-remediation
+      name: Approve remediation
+      function: rovo-approve
+      actionVerb: UPDATE
+      description: Approve or reject a pending L2 rollback in Night Console.
+      inputs:
+        approvalId:
+          title: Approval ID
+          type: string
+          required: true
+          description: From listApprovals in NightOps
+        approved:
+          title: Approved
+          type: boolean
+          required: false
+          description: true to approve (default true)
+    - key: nightops-get-handover
+      name: Get morning handover
+      function: rovo-handover
+      actionVerb: GET
+      description: Return the latest NightOps night-shift handover summary.
+      inputs:
+        includeIncidents:
+          title: Include incidents
+          type: boolean
+          required: false
+          description: Return full incident list (default true)
+    - key: nightops-search-runbooks
+      name: Search runbooks
+      function: rovo-runbooks
+      actionVerb: GET
+      description: Find Confluence runbook pages provisioned by NightOps setup.
+      inputs:
+        service:
+          title: Service name
+          type: string
+          required: false
+          description: e.g. payment-worker
+    - key: nightops-investigate-service
+      name: Investigate service
+      function: rovo-investigate
+      actionVerb: GET
+      description: Run the NightOps investigation engine for a service without firing an alert.
+      inputs:
+        service:
+          title: Service
+          type: string
+          required: true
+          description: Service name
+        scenario:
+          title: Scenario hint
+          type: string
+          required: false
+          description: Optional worker-down, bad-deploy, unknown
+    - key: nightops-incident-brief
+      name: Incident brief for issue
+      function: rovo-incident-brief
+      actionVerb: GET
+      description: NightOps status and investigation for a Jira issue key.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: e.g. PROJ-123 (defaults from Jira context when available)
   function:
     - key: resolver
       handler: resolvers/index.handler
@@ -35,6 +167,30 @@ modules:
       timeoutSeconds: 300
     - key: scheduled-tick
       handler: scheduled.handler
+    - key: rovo-simulate
+      handler: rovo/actions.simulateIncident
+    - key: rovo-list-open
+      handler: rovo/actions.listOpenIncidents
+    - key: rovo-approve
+      handler: rovo/actions.approveRemediation
+    - key: rovo-handover
+      handler: rovo/actions.getHandover
+    - key: rovo-runbooks
+      handler: rovo/actions.searchRunbooks
+    - key: rovo-investigate
+      handler: rovo/actions.investigateService
+    - key: rovo-incident-brief
+      handler: rovo/actions.incidentBrief
+  endpoint:
+    - key: nightops-a2a-endpoint
+      remote: nightops-worker-remote
+      route:
+        path: /a2a/json-rpc
+      auth:
+        appSystemToken:
+          enabled: true
+        appUserToken:
+          enabled: true
   scheduledTrigger:
     - key: risk-and-handover-cron
       function: scheduled-tick
@@ -45,6 +201,9 @@ resources:
     path: static/nightops-ui/build
     tunnel:
       port: 3000
+remotes:
+  - key: nightops-worker-remote
+    baseUrl: https://nightops-demo.krish22092003.workers.dev
 app:
   runtime:
     name: nodejs24.x
@@ -57,6 +216,13 @@ app:
       required: true
     confluence:
       required: false
+  rovo:
+    tag: nops
+    description: Overnight on-call incidents, runbooks, remediation, and handover in Jira and Confluence.
+    keywords:
+      - oncall
+      - incidents
+      - runbook
 
 permissions:
   content:
@@ -69,6 +235,12 @@ permissions:
     - write:jira-work
     - read:confluence-content.all
     - write:confluence-content
+    - write:page:confluence
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
+    - read:app-user-token
+    - read:app-system-token
   external:
     fetch:
       backend:

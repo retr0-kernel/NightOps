@@ -1,13 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlagsProvider } from '@atlaskit/flag';
 import SectionMessage from '@atlaskit/section-message';
 import { getAppContext, MODULES, type AppContext } from './api/context';
 import { USE_MOCK } from './api/client';
 import { ErrorState, Loading } from './components/common';
-
-const Console = lazy(() => import('./surfaces/console/Console'));
-const IssuePanel = lazy(() => import('./surfaces/IssuePanel'));
-const HandoverMacro = lazy(() => import('./surfaces/HandoverMacro'));
+import Console from './surfaces/console/Console';
+import IssuePanel from './surfaces/IssuePanel';
+import HandoverMacro from './surfaces/HandoverMacro';
 
 function Surface({ ctx }: { ctx: AppContext }) {
   switch (ctx.moduleKey) {
@@ -50,9 +49,7 @@ export default function App() {
       ) : !ctx ? (
         <Loading label="Loading NightOps…" />
       ) : (
-        <Suspense fallback={<Loading label="Loading NightOps…" />}>
-          <Surface ctx={ctx} />
-        </Suspense>
+        <Surface ctx={ctx} />
       )}
     </FlagsProvider>
   );

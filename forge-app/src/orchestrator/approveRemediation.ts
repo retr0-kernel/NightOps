@@ -3,6 +3,8 @@ import { signHmacSha256 } from '../utils/crypto';
 import { kvs } from '@forge/kvs';
 import { KVS_SECRET_ALERT_HMAC } from '../storage/keys';
 import api from '@forge/api';
+import { commentOnIssue } from '../services/jiraIssues';
+
 export async function remediateAfterApproval(incidentId: string): Promise<void> {
   const incident = await getIncident(incidentId);
   if (!incident) return;
@@ -29,6 +31,9 @@ export async function remediateAfterApproval(incidentId: string): Promise<void> 
         incident.status = 'verifying';
         await saveIncident(incident);
         await appendAudit({ type: 'remediate', title: 'Rollback approved and executed', incidentId });
+        if (incident.jiraKey) {
+          await commentOnIssue(incident.jiraKey, 'NightOps: rollback approved and executed via Worker.');
+        }
         return;
       }
     } catch {
@@ -41,4 +46,7 @@ export async function remediateAfterApproval(incidentId: string): Promise<void> 
   incident.status = 'verifying';
   await saveIncident(incident);
   await appendAudit({ type: 'remediate', title: 'Rollback approved (simulated)', incidentId });
+  if (incident.jiraKey) {
+    await commentOnIssue(incident.jiraKey, 'NightOps: rollback approved (simulated verify path).');
+  }
 }

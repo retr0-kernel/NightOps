@@ -52,11 +52,12 @@ export function usePolling<T>(fn: () => Promise<T>, { intervalMs = 3000, enabled
 
   useEffect(() => {
     alive.current = true;
-    void refresh();
+    if (enabled) void refresh();
+    else setLoading(false);
     return () => {
       alive.current = false;
     };
-  }, [refresh]);
+  }, [refresh, enabled]);
 
   useEffect(() => {
     if (!enabled) return;

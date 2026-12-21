@@ -18,14 +18,16 @@ import { connectWorker, triggerWorkerChaos } from '../services/workerRegister';
 import { kvs } from '@forge/kvs';
 import { KVS_ISSUE_MAP_PREFIX, KVS_LATEST_FORECAST, KVS_LATEST_HANDOVER } from '../storage/keys';
 import { enrichIncidentMeta, incidentTitle } from '../utils/wakeReason';
+import { CHAOS_HINTS } from '../constants/chaosHints';
+import { NIGHTOPS_DEMO_WORKER_URL } from '../constants/deploy';
+import {
+  createForecastPage,
+  createHandoverPage,
+  provisionNightOpsConfluence,
+} from '../services/confluencePages';
+import { jiraFilterUrl } from '../services/jiraIssues';
 
 const resolver = new Resolver();
-
-const CHAOS_HINTS = [
-  { label: 'Crash payment-worker', scenario: 'worker-down' as ChaosScenario },
-  { label: 'Bad deploy checkout-api', scenario: 'bad-deploy' as ChaosScenario },
-  { label: 'Unknown issue', scenario: 'unknown' as ChaosScenario },
-];
 
 resolver.define('getSetupStatus', async () => {
   const config = await getConfig();
@@ -34,35 +36,52 @@ resolver.define('getSetupStatus', async () => {
     workerConnected: config.workerConnected,
     projectKey: config.projectKey,
     confluenceSpaceKey: config.confluenceSpaceKey,
-    runbookPageIds: config.runbookPageIds,
+    runbookPageIds: config.runbooks?.map((r) => r.pageId) ?? config.runbookPageIds,
     workerBaseUrl: config.workerBaseUrl,
+    suggestedWorkerBaseUrl: NIGHTOPS_DEMO_WORKER_URL,
+    handoverParentUrl: config.handoverParentUrl,
+    cloudId: config.cloudId,
+    chaosHints: config.workerConnected ? CHAOS_HINTS : undefined,
   };
 });
 
 resolver.define('setupNightOpsDemo', async (req: {
   payload: { projectKey?: string; confluenceSpaceKey: string; createProject?: boolean };
 }) => {
-  const { projectKey, confluenceSpaceKey } = req.payload;
-  const key = projectKey?.trim() || 'NOPS';
+  const key = req.payload.projectKey?.trim();
+  const confluenceSpaceKey = req.payload.confluenceSpaceKey?.trim();
+  if (!key || !confluenceSpaceKey) {
+    return { ok: false, error: 'projectKey and confluenceSpaceKey are required.' };
+  }
+
+  const provisioned = await provisionNightOpsConfluence(confluenceSpaceKey, await getConfig());
+  if (!provisioned || provisioned.runbooks.length === 0) {
+    return {
+      ok: false,
+      error:
+        'Could not create NightOps pages in Confluence. Check space key and write:page:confluence scope.',
+    };
+  }
 
   await setConfig({
     setupComplete: true,
     projectKey: key,
     confluenceSpaceKey,
-    runbookPageIds: ['payment-worker', 'checkout-api', 'unknown-service'],
+    confluenceSpaceId: provisioned.confluenceSpaceId,
+    handoverParentPageId: provisioned.handoverParentPageId,
+    handoverParentUrl: provisioned.handoverParentUrl,
+    runbooks: provisioned.runbooks,
+    runbookPageIds: provisioned.runbooks.map((r) => r.pageId),
+    siteUrl: provisioned.siteUrl,
   });
 
-  await appendAudit({ type: 'system', title: `Demo setup complete (project ${key})` });
+  await appendAudit({ type: 'system', title: `NightOps setup complete (project ${key})` });
 
   return {
     ok: true,
     projectKey: key,
-    runbookUrls: [
-      { title: 'Runbook: payment-worker', url: `#space-${confluenceSpaceKey}-payment-worker` },
-      { title: 'Runbook: checkout-api', url: `#space-${confluenceSpaceKey}-checkout-api` },
-      { title: 'Runbook: unknown-service', url: `#space-${confluenceSpaceKey}-unknown-service` },
-    ],
-    handoverParentUrl: `#space-${confluenceSpaceKey}-handovers`,
+    runbookUrls: provisioned.runbooks.map((r) => ({ title: r.title, url: r.url })),
+    handoverParentUrl: provisioned.handoverParentUrl,
   };
 });
 
@@ -70,7 +89,10 @@ resolver.define('connectDemoWorker', async (req: {
   payload: { workerBaseUrl: string };
   context: { cloudId?: string; installContext?: string };
 }) => {
-  const cloudId = req.context.cloudId ?? req.context.installContext?.split('/')[3] ?? 'dev-cloud';
+  const cloudId = req.context.cloudId ?? req.context.installContext?.split('/')[3];
+  if (!cloudId) {
+    return { ok: false, workerConnected: false, cloudId: '', chaosHints: [], error: 'Missing cloudId' };
+  }
   const result = await connectWorker(req.payload.workerBaseUrl, cloudId);
 
   return {
@@ -86,7 +108,15 @@ async function startIncidentFromScenario(scenario: ChaosScenario): Promise<{
   accepted: boolean;
   incidentId?: string;
   message?: string;
+  error?: string;
 }> {
+  const config = await getConfig();
+  if (!config.setupComplete || !config.projectKey) {
+    return {
+      accepted: false,
+      error: 'Complete NightOps setup (Jira project + Confluence space) before running incidents.',
+    };
+  }
   const alert = alertFromScenario(scenario);
   const { incidentId } = await acceptAlert(alert);
   return { accepted: true, incidentId, message: `Enqueued ${scenario}` };
@@ -99,6 +129,8 @@ resolver.define('triggerChaos', async (req: { payload: { scenario: ChaosScenario
     if (res.ok) {
       return { accepted: true, message: 'Worker chaos triggered; alert will arrive via webTrigger' };
     }
+    const detail = await res.text();
+    return { accepted: false, error: `Worker chaos failed: ${detail}` };
   }
   return startIncidentFromScenario(req.payload.scenario);
 });
@@ -109,24 +141,41 @@ resolver.define('simulateIncident', async (req: { payload: { scenario: ChaosScen
 
 resolver.define('generateRiskForecast', async () => {
   const config = await getConfig();
-  const risks = [
-    {
-      title: 'checkout-api deploy window',
-      severity: 'medium' as const,
-      reason: 'Recent merges to payment path (demo).',
-    },
-    {
-      title: 'payment-worker memory',
-      severity: 'low' as const,
-      reason: 'Historical flakiness after batch jobs.',
-    },
-  ];
+  if (!config.setupComplete) {
+    return { ok: false, error: 'Complete setup before generating a forecast.', risks: [] };
+  }
+
+  const history = await listIncidents();
+  const services = [...new Set(history.map((i) => i.service))];
+  const risks =
+    services.length > 0
+      ? services.slice(0, 5).map((service) => {
+          const count = history.filter((h) => h.service === service).length;
+          const escalated = history.some((h) => h.service === service && h.status === 'escalated');
+          return {
+            title: service,
+            severity: (escalated ? 'high' : count > 1 ? 'medium' : 'low') as 'low' | 'medium' | 'high',
+            reason: `${count} NightOps incident(s) on record${escalated ? '; recent escalation' : ''}.`,
+          };
+        })
+      : [
+          {
+            title: 'No incident history yet',
+            severity: 'low' as const,
+            reason: 'Run a demo scenario after setup to build overnight risk context.',
+          },
+        ];
+
+  const summary = `Tonight's risk: ${risks.length} item(s) from NightOps incident history.`;
+  let confluencePageUrl: string | undefined;
+  const pageUrl = await createForecastPage(config, summary, risks);
+  if (pageUrl) confluencePageUrl = pageUrl;
+
   await appendAudit({ type: 'system', title: 'Risk forecast generated' });
-  const space = config.confluenceSpaceKey ?? 'NIGHTOPS';
   const payload = {
     ok: true,
-    confluencePageUrl: `#forecast-${space}-${Date.now()}`,
-    summary: "Tonight's risk: 2 items to watch.",
+    confluencePageUrl: confluencePageUrl ?? config.handoverParentUrl ?? '',
+    summary,
     risks,
     generatedAt: new Date().toISOString(),
   };
@@ -143,18 +192,42 @@ resolver.define('getLatestForecast', async () => {
 });
 
 resolver.define('closeNightShiftHandover', async () => {
+  const config = await getConfig();
+  if (!config.setupComplete) {
+    return {
+      ok: false,
+      error: 'Complete setup before publishing handover.',
+      confluencePageUrl: '',
+      incidentCount: 0,
+      incidents: [],
+    };
+  }
+
   const incidents = await listIncidents();
   const overnight = incidents.filter((i) => i.status !== 'open');
+  const handoverItems = overnight.map(mapHandoverIncident);
+
+  let confluencePageUrl = config.handoverParentUrl ?? '';
+  const pageUrl = await createHandoverPage(
+    config,
+    handoverItems.map((i) => ({
+      title: i.title,
+      service: i.service,
+      jiraKey: i.jiraKey,
+      level: i.level,
+      outcome: i.outcome,
+    })),
+  );
+  if (pageUrl) confluencePageUrl = pageUrl;
+
   await appendAudit({ type: 'handover', title: 'Night shift handover published' });
-  const config = await getConfig();
-  const space = config.confluenceSpaceKey ?? 'NIGHTOPS';
   const payload = {
     ok: true,
-    confluencePageUrl: `#handover-${space}-${new Date().toISOString().slice(0, 10)}`,
+    confluencePageUrl,
     incidentCount: overnight.length,
-    jiraFilterUrl: config.projectKey ? `#jql-project-${config.projectKey}` : undefined,
+    jiraFilterUrl: jiraFilterUrl(config),
     closedAt: new Date().toISOString(),
-    incidents: overnight.map(mapHandoverIncident),
+    incidents: handoverItems,
   };
   await kvs.set(KVS_LATEST_HANDOVER, payload);
   return payload;
@@ -182,7 +255,7 @@ resolver.define('listJiraProjects', async () => {
       projects: (data.values ?? []).map((p) => ({ key: p.key, name: p.name })),
     };
   } catch {
-    return { projects: [{ key: 'NOPS', name: 'NightOps (demo)' }], error: 'jira_list_failed' };
+    return { projects: [], error: 'jira_list_failed' };
   }
 });
 
@@ -196,7 +269,7 @@ resolver.define('listConfluenceSpaces', async () => {
       spaces: (data.results ?? []).map((s) => ({ key: s.key, name: s.name, id: s.id })),
     };
   } catch {
-    return { spaces: [{ key: 'NIGHTOPS', name: 'NightOps (demo)', id: 'demo' }], error: 'confluence_list_failed' };
+    return { spaces: [], error: 'confluence_list_failed' };
   }
 });
 
@@ -301,9 +374,17 @@ resolver.define('refreshInvestigationForIssue', async (req: { payload: { issueKe
   const incident = await getIncident(incidentId);
   if (!incident) return {};
   const config = await getConfig();
-  incident.investigation = await runInvestigation(incident.alert, config);
+  let investigation = await runInvestigation(incident.alert, config);
+  const { enrichOwnerFromTeamworkGraph } = await import('../services/teamworkGraph');
+  investigation = await enrichOwnerFromTeamworkGraph(investigation, incident.service);
+  incident.investigation = investigation;
   const { saveIncident } = await import('../storage/store');
   await saveIncident(incident);
+  await appendAudit({
+    type: 'investigate',
+    title: 'Investigation refreshed (incl. Teamwork Graph)',
+    incidentId: incident.id,
+  });
   return await formatIssuePanel(incident);
 });
 

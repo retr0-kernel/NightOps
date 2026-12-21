@@ -27,7 +27,7 @@
     "@atlaskit/textfield": "^11.0.1",
     "@atlaskit/tokens": "^20.17.0",
     "@atlaskit/tooltip": "^24.4.11",
-    "@forge/bridge": "^7.5.1",
+    "@forge/bridge": "^5.17.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

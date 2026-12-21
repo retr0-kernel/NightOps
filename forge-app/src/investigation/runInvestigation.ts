@@ -1,65 +1,58 @@
-import type { AlertPayload, InvestigationResult, NightOpsConfig, PastIncidentRef } from '../types';
+import type { AlertPayload, InvestigationResult, NightOpsConfig } from '../types';
 import { scenarioForService } from './scenarios';
-
-const RUNBOOK_TITLES: Record<string, string> = {
-  'payment-worker': 'Runbook: payment-worker (L1 restart)',
-  'checkout-api': 'Runbook: checkout-api (L2 rollback)',
-  'unknown-service': 'Runbook: unknown-service (escalate)',
-};
+import { searchPastNightOpsIncidents } from '../services/jiraIssues';
 
 export async function runInvestigation(
   alert: AlertPayload,
   config: NightOpsConfig,
 ): Promise<InvestigationResult> {
   const scenario = alert.scenario ?? scenarioForService(alert.service);
-  const runbookTitle = RUNBOOK_TITLES[alert.service] ?? 'No matching runbook';
+
+  const runbook = config.runbooks?.find((r) => r.service === alert.service);
+  const runbookTitle = runbook?.title ?? `Runbook for ${alert.service}`;
+  const runbookUrl = runbook?.url;
 
   const reasoning: string[] = [
     `Alert "${alert.alertname}" for service ${alert.service} (${alert.severity}).`,
   ];
 
-  if (config.setupComplete) {
-    reasoning.push(`Jira project ${config.projectKey} configured for incident tickets.`);
+  if (!config.setupComplete || !config.projectKey) {
+    reasoning.push('NightOps setup incomplete — complete setup in Console before running incidents.');
   } else {
-    reasoning.push('Demo setup incomplete — using deterministic investigation rules.');
+    reasoning.push(`Recording incidents in Jira project ${config.projectKey}.`);
   }
 
-  if (config.confluenceSpaceKey) {
-    reasoning.push(`Matched Confluence runbook label nightops-runbook: "${runbookTitle}".`);
+  if (runbookUrl) {
+    reasoning.push(`Matched Confluence runbook: ${runbookTitle}.`);
+  } else if (config.confluenceSpaceKey) {
+    reasoning.push('No provisioned runbook page for this service; using scenario rules only.');
   }
 
-  const pastHint =
-    scenario === 'worker-down'
-      ? 'Past incident pattern: worker crash → restart resolved in 4 min (similar fingerprint).'
-      : scenario === 'bad-deploy'
-        ? 'Past incident pattern: checkout-api rollback after bad deploy v2.0.x.'
-        : 'No strong historical match — confidence reduced.';
+  const pastIncidents = config.setupComplete
+    ? await searchPastNightOpsIncidents(config, alert.service, 3)
+    : [];
 
-  reasoning.push(pastHint);
+  if (pastIncidents.length > 0) {
+    reasoning.push(
+      `Found ${pastIncidents.length} prior NightOps incident(s) for ${alert.service} in Jira.`,
+    );
+  } else {
+    reasoning.push('No prior labeled NightOps incidents for this service in Jira.');
+  }
 
   let proposedLevel: InvestigationResult['proposedLevel'] = 'L4';
   let confidence = 0.55;
 
   if (scenario === 'worker-down') {
     proposedLevel = 'L1';
-    confidence = 0.88;
+    confidence = pastIncidents.length > 0 ? 0.9 : 0.85;
   } else if (scenario === 'bad-deploy') {
     proposedLevel = 'L2';
-    confidence = 0.82;
+    confidence = pastIncidents.length > 0 ? 0.86 : 0.8;
   } else if (scenario === 'unknown') {
     proposedLevel = 'L4';
-    confidence = 0.42;
+    confidence = 0.4;
   }
-
-  const pastIncidents: PastIncidentRef[] =
-    scenario === 'worker-down'
-      ? [
-          { key: 'NOPS-12', summary: 'Worker OOM — restart', url: undefined },
-          { key: 'NOPS-27', summary: 'Worker crash — restart', url: undefined },
-        ]
-      : scenario === 'bad-deploy'
-        ? [{ key: 'NOPS-31', summary: 'Rollback after bad deploy', url: undefined }]
-        : [];
 
   return {
     confidence,
@@ -71,12 +64,10 @@ export async function runInvestigation(
           : 'Failure signature unknown — needs human context.',
     reasoning,
     runbookTitle,
-    runbookUrl: config.confluenceSpaceKey
-      ? `https://example.atlassian.net/wiki/spaces/${config.confluenceSpaceKey}/pages/runbook-${alert.service}`
-      : undefined,
+    runbookUrl,
     pastIncidents,
     owner: {
-      displayName: config.projectKey ? `${alert.service} component lead` : 'Unassigned',
+      displayName: `${alert.service} service owner (from project context)`,
     },
     proposedLevel,
   };

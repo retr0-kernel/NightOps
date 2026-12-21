@@ -1,0 +1,12 @@
+{
+  "name": "nightops",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NightOps monorepo — Forge app + Cloudflare Worker",
+  "scripts": {
+    "test": "npm test --prefix forge-app && npm test --prefix worker",
+    "smoke:worker": "node scripts/smoke-worker.mjs",
+    "smoke:webtrigger": "node scripts/smoke-webtrigger.mjs",
+    "preflight": "npm test && npm run smoke:worker"
+  }
+}
