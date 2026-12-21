@@ -66,8 +66,8 @@ function MainConsole({
     },
     { intervalMs: LIVE_INTERVAL_MS },
   );
-  const forecast = usePolling(() => call('getLatestForecast', {}), { enabled: false });
-  const handover = usePolling(() => call('getHandover', {}), { enabled: false });
+  const forecast = usePolling(() => call('getLatestForecast', {}), { poll: false });
+  const handover = usePolling(() => call('getHandover', {}), { poll: false });
 
   const refreshLive = live.refresh;
 

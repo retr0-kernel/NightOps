@@ -9,13 +9,8 @@ export default defineConfig({
     outDir: 'build',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/@forge/bridge')) return 'forge-bridge';
-        },
-      },
-    },
+    // Do NOT manualChunk @forge/bridge: rollup then hoists shared helpers into that chunk, the entry
+    // statically imports it, and the bridge's top-level getCallBridge() runs before __bridge exists.
   },
   // tunnel.port in manifest.yml
   server: { port: 3000, strictPort: true },

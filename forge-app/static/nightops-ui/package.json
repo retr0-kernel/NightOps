@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "build:mock": "tsc --noEmit && vite build --mode mock",
     "preview": "vite preview --port 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:smoke": "tsc --noEmit && vite build --config vite.smoke.config.ts",
+    "dev:smoke": "vite --config vite.smoke.config.ts"
   },
   "dependencies": {
     "@atlaskit/badge": "^22.0.1",

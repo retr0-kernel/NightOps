@@ -11,6 +11,7 @@ import HandoverMacro from './surfaces/HandoverMacro';
 function Surface({ ctx }: { ctx: AppContext }) {
   switch (ctx.moduleKey) {
     case MODULES.console:
+    case MODULES.project:
       return <Console />;
     case MODULES.issuePanel:
       return <IssuePanel issueKey={ctx.issueKey} />;

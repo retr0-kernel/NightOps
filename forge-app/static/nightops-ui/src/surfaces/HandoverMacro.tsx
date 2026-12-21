@@ -4,7 +4,7 @@ import { HandoverSummary } from '../components/HandoverSummary';
 import { usePolling } from '../hooks/usePolling';
 
 export default function HandoverMacro() {
-  const handover = usePolling(() => call('getHandover', {}), { enabled: false });
+  const handover = usePolling(() => call('getHandover', {}), { poll: false });
 
   return (
     <div className="no-root compact no-stack tight">
