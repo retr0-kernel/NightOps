@@ -11,6 +11,7 @@ import { usePolling } from '../../hooks/usePolling';
 import { Card, Loading, WarningBanner } from '../../components/common';
 import { SafeLink } from '../../components/SafeLink';
 import { WorkerConnectForm } from './WorkerConnectForm';
+import { GlitchTitle } from '../../components/fx';
 
 const STEPS = ['Jira project', 'Confluence space', 'Seed runbooks', 'Demo Worker'];
 
@@ -115,7 +116,7 @@ export default function SetupWizard({
   return (
     <div className="no-root no-stack">
       <div>
-        <h1 className="no-page-title">🌙 Set up NightOps</h1>
+        <GlitchTitle text="🌙 Set up NightOps" />
         <p className="no-subtle">Four quick steps, then you can break things and watch NightOps fix them.</p>
       </div>
       <ProgressTracker items={stages} />

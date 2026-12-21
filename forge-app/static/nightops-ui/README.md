@@ -63,6 +63,19 @@ src/
   surfaces/   console/ (Console, SetupWizard, panels, WorkerConnectForm), IssuePanel, HandoverMacro
 ```
 
+## Look & motion
+
+- Neon "terminal" theme in `src/styles.css`. Atlaskit `--ds-*` tokens are remapped on `body`, so buttons, lozenges, modals and flags pick up the palette whatever the host theme is. There are no web fonts or CDNs (Forge CSP): it uses a monospace system-font stack.
+- Animations use [`motion`](https://motion.dev) (`motion/react`) plus a few CSS keyframes. The effects live in `src/components/fx.tsx`:
+  - `MatrixRain`: a throttled canvas, console only, paused while the tab is hidden.
+  - `GlitchTitle`: a decrypt-in title with a glitch effect.
+  - `CountUp`: animated handover stats.
+  - `StatusBar`: the HUD clock and counters.
+  - `BootLog`: loading states.
+  - `listItemMotion`: enter/exit/reflow for incidents, approvals and the timeline.
+- Cards spring in with a stagger. Active incident statuses pulse, and the approvals card "alarms".
+- Respects `prefers-reduced-motion`: `MotionConfig reducedMotion="user"`, CSS animations are switched off and the matrix rain is hidden.
+
 ## Forge iframe boot
 
 `@forge/bridge` must never load before the host-injected `globalThis.__bridge` exists: its modules call `getCallBridge()` at import time and throw.
