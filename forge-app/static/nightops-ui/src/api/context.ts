@@ -4,6 +4,7 @@ export { TimeoutError } from '../utils/timeout';
 
 export const MODULES = {
   console: 'nightops-console',
+  project: 'nightops-project',
   issuePanel: 'nightops-issue-panel',
   handoverMacro: 'nightops-handover-macro',
 } as const;

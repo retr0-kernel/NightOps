@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Button from '@atlaskit/button/new';
+import { AnimatePresence, motion } from 'motion/react';
 import { useFlags } from '@atlaskit/flag';
 import Modal, { ModalBody, ModalFooter, ModalHeader, ModalTitle, ModalTransition } from '@atlaskit/modal-dialog';
 import SectionMessage from '@atlaskit/section-message';
@@ -25,6 +26,7 @@ import { Card, EmptyBlock, ErrorState, formatDateTime, formatTime, Loading } fro
 import { HandoverSummary } from '../../components/HandoverSummary';
 import { SafeLink } from '../../components/SafeLink';
 import { TimelineList } from '../../components/TimelineList';
+import { listItemMotion } from '../../components/fx';
 
 const DEFAULT_CHAOS: { scenario: ChaosScenario; icon: string; label: string }[] = [
   { scenario: 'worker-down', icon: '💥', label: 'Crash payment-worker' },
@@ -69,19 +71,24 @@ export function DemoControls({
   };
 
   return (
-    <Card title="Demo controls">
+    <Card title="Demo controls" delay={0.05}>
       <div className="no-stack">
         <span className="no-subtle">
           {workerConnected
             ? 'Breaks a real service on the Demo Worker. NightOps detects, investigates and acts.'
             : 'Simulated mode: no Worker connected, so incidents and fixes are simulated.'}
         </span>
-        <div className="no-stack tight">
-          {DEFAULT_CHAOS.map((c) => {
+        <div className="no-stack tight no-chaos">
+          {DEFAULT_CHAOS.map((c, idx) => {
             const base = hints?.find((h) => h.scenario === c.scenario)?.label ?? c.label;
             const label = workerConnected ? base : `${base} (simulated)`;
             return (
-              <div key={c.scenario}>
+              <motion.div
+                key={c.scenario}
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.15 + idx * 0.08, type: 'spring', stiffness: 300, damping: 24 }}
+              >
                 <Button
                   isLoading={pending === c.scenario}
                   isDisabled={!!pending && pending !== c.scenario}
@@ -90,7 +97,7 @@ export function DemoControls({
                 >
                   {`${c.icon} ${label}`}
                 </Button>
-              </div>
+              </motion.div>
             );
           })}
         </div>
@@ -128,14 +135,19 @@ export function ForecastCard({
           <EmptyBlock>No notable risks tonight.</EmptyBlock>
         ) : (
           <ul className="no-list">
-            {forecast.risks.map((r) => (
-              <li key={r.title}>
+            {forecast.risks.map((r, idx) => (
+              <motion.li
+                key={r.title}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.07 }}
+              >
                 <div className="no-row">
                   <RiskSeverity severity={r.severity} />
                   <span>{r.title}</span>
                 </div>
                 <div className="no-subtlest">{r.reason}</div>
-              </li>
+              </motion.li>
             ))}
           </ul>
         )}
@@ -145,7 +157,11 @@ export function ForecastCard({
         </div>
       </div>
     );
-  return <Card title="Tonight's risk">{body}</Card>;
+  return (
+    <Card title="Tonight's risk" delay={0.12}>
+      {body}
+    </Card>
+  );
 }
 
 export function ApprovalsPanel({ approvals, onChanged }: { approvals: PendingApproval[]; onChanged: () => void }) {
@@ -185,8 +201,9 @@ export function ApprovalsPanel({ approvals, onChanged }: { approvals: PendingApp
   return (
     <Card title={`⚠ Needs your approval (${approvals.length})`} attention>
       <ul className="no-list">
+        <AnimatePresence initial={false}>
         {approvals.map((a) => (
-          <li key={a.id}>
+          <motion.li key={a.id} {...listItemMotion}>
             <div className="no-row between">
               <div className="no-stack tight" style={{ gap: 2 }}>
                 <div className="no-row">
@@ -215,8 +232,9 @@ export function ApprovalsPanel({ approvals, onChanged }: { approvals: PendingApp
                 </Button>
               </div>
             </div>
-          </li>
+          </motion.li>
         ))}
+        </AnimatePresence>
       </ul>
       {error && (
         <SectionMessage appearance="error" title="Approval failed">
@@ -264,8 +282,9 @@ export function IncidentsPanel({ incidents, error }: { incidents?: ActiveInciden
   else
     body = (
       <ul className="no-list">
+        <AnimatePresence initial={false}>
         {incidents.map((i) => (
-          <li key={i.id}>
+          <motion.li key={i.id} {...listItemMotion}>
             <div className="no-stack tight" style={{ gap: 4 }}>
               <div className="no-row between">
                 <div className="no-row">
@@ -284,12 +303,13 @@ export function IncidentsPanel({ incidents, error }: { incidents?: ActiveInciden
               </div>
               {i.wakeReason && <span className="no-subtle">“{i.wakeReason}”</span>}
             </div>
-          </li>
+          </motion.li>
         ))}
+        </AnimatePresence>
       </ul>
     );
   return (
-    <Card title="Active incidents">
+    <Card title="Active incidents" delay={0.18}>
       {incidents && error != null && <span className="no-subtlest">Showing last known data; refresh failed.</span>}
       {body}
     </Card>
@@ -302,7 +322,11 @@ export function TimelinePanel({ events, error }: { events?: AuditEvent[]; error?
   else if (!events) body = <Loading label="Loading timeline…" />;
   else if (events.length === 0) body = <EmptyBlock>Nothing has happened yet tonight.</EmptyBlock>;
   else body = <TimelineList events={events} />;
-  return <Card title="Live timeline">{body}</Card>;
+  return (
+    <Card title="Live timeline" delay={0.24}>
+      {body}
+    </Card>
+  );
 }
 
 export function HandoverCard({
@@ -326,5 +350,9 @@ export function HandoverCard({
         emptyText="No handover yet. Use “Close night shift” when the night is over."
       />
     );
-  return <Card title="Morning handover">{body}</Card>;
+  return (
+    <Card title="Morning handover" delay={0.3}>
+      {body}
+    </Card>
+  );
 }

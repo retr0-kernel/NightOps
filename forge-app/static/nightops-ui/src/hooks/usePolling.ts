@@ -2,15 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface PollingOptions {
   intervalMs?: number;
-  /** When false, no timer runs (initial load still happens). */
+  /** When false, the hook is idle: no initial load and no timer. */
   enabled?: boolean;
+  /** When false, load once on mount (and on refresh()) but run no timer. */
+  poll?: boolean;
 }
 
 /**
  * Polls `fn` on an interval: sequential (never overlapping), paused while the tab is hidden.
  * `refresh()` runs immediately; if a poll is in flight it queues one more run after it.
  */
-export function usePolling<T>(fn: () => Promise<T>, { intervalMs = 3000, enabled = true }: PollingOptions = {}) {
+export function usePolling<T>(fn: () => Promise<T>, { intervalMs = 3000, enabled = true, poll = true }: PollingOptions = {}) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,7 @@ export function usePolling<T>(fn: () => Promise<T>, { intervalMs = 3000, enabled
   }, [refresh, enabled]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !poll) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
@@ -78,7 +80,7 @@ export function usePolling<T>(fn: () => Promise<T>, { intervalMs = 3000, enabled
       if (timer) clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [enabled, intervalMs, refresh]);
+  }, [enabled, poll, intervalMs, refresh]);
 
   return { data, error, loading, refresh, setData };
 }

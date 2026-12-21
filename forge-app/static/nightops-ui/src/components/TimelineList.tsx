@@ -1,6 +1,8 @@
 import Lozenge from '@atlaskit/lozenge';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AuditEvent } from '../api/types';
 import { formatTime } from './common';
+import { listItemMotion } from './fx';
 
 const TYPE_APPEARANCE: Record<AuditEvent['type'], 'default' | 'inprogress' | 'moved' | 'new' | 'removed' | 'success'> = {
   alert: 'removed',
@@ -19,16 +21,18 @@ export function EventType({ type }: { type: AuditEvent['type'] }) {
 export function TimelineList({ events }: { events: AuditEvent[] }) {
   return (
     <ul className="no-list" aria-live="polite">
+      <AnimatePresence initial={false}>
       {events.map((e) => (
-        <li key={e.id}>
+        <motion.li key={e.id} {...listItemMotion}>
           <div className="no-row">
             <span className="no-time">{formatTime(e.at)}</span>
             <EventType type={e.type} />
             <span>{e.title}</span>
           </div>
           {e.detail && <div className="no-subtlest" style={{ marginTop: 2 }}>{e.detail}</div>}
-        </li>
+        </motion.li>
       ))}
+      </AnimatePresence>
     </ul>
   );
 }
@@ -39,10 +43,17 @@ export function EventTrail({ events }: { events: AuditEvent[] }) {
   return (
     <div className="no-trail">
       {ordered.map((e, i) => (
-        <span key={e.id} className="no-row" title={`${formatTime(e.at)} · ${e.title}`}>
+        <motion.span
+          key={e.id}
+          className="no-row"
+          title={`${formatTime(e.at)} · ${e.title}`}
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: i * 0.08 }}
+        >
           {i > 0 && <span className="arrow">→</span>}
           <EventType type={e.type} />
-        </span>
+        </motion.span>
       ))}
     </div>
   );

@@ -1,6 +1,8 @@
 import type { HandoverOutcome, HandoverView } from '../api/types';
 import { LevelBadge, OutcomeBadge, SimulatedTag, StatusLozenge } from './badges';
+import { motion } from 'motion/react';
 import { EmptyBlock, formatDateTime } from './common';
+import { CountUp } from './fx';
 import { SafeLink } from './SafeLink';
 
 const STAT_ORDER: { outcome: HandoverOutcome; label: string }[] = [
@@ -31,12 +33,12 @@ export function HandoverSummary({ handover, emptyText }: { handover: HandoverVie
       </div>
       <div className="no-row">
         <div className="no-stat">
-          <strong>{total}</strong>
+          <CountUp value={total} />
           <span className="no-subtlest">Total</span>
         </div>
         {STAT_ORDER.map((s) => (
-          <div className="no-stat" key={s.outcome}>
-            <strong>{counts[s.outcome]}</strong>
+          <div className={`no-stat ${s.outcome === 'approved' ? 'approved' : s.outcome}`} key={s.outcome}>
+            <CountUp value={counts[s.outcome]} />
             <span className="no-subtlest">{s.label}</span>
           </div>
         ))}
@@ -57,8 +59,13 @@ export function HandoverSummary({ handover, emptyText }: { handover: HandoverVie
               </tr>
             </thead>
             <tbody>
-              {handover.incidents.map((i) => (
-                <tr key={i.id}>
+              {handover.incidents.map((i, idx) => (
+                <motion.tr
+                  key={i.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.15 + idx * 0.06 }}
+                >
                   <td className="no-mono">{i.jiraKey ?? '—'}</td>
                   <td>{i.service}</td>
                   <td>{i.title}</td>
@@ -74,7 +81,7 @@ export function HandoverSummary({ handover, emptyText }: { handover: HandoverVie
                   <td>
                     <StatusLozenge status={i.status} />
                   </td>
-                </tr>
+                </motion.tr>
               ))}
             </tbody>
           </table>

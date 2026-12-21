@@ -64,7 +64,11 @@ interface MockIncident extends ActiveIncidentRow {
 }
 
 const db = {
-  setup: { setupComplete: false, workerConnected: false } as SetupStatus,
+  setup: {
+    setupComplete: false,
+    workerConnected: false,
+    suggestedWorkerBaseUrl: 'https://nightops-demo.krish22092003.workers.dev',
+  } as SetupStatus,
   incidents: [] as MockIncident[],
   events: [] as AuditEvent[],
   approvals: [] as PendingApproval[],

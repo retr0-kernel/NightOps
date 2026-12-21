@@ -20,13 +20,17 @@ const STATUS: Record<IncidentStatus, { label: string; appearance: Appearance }> 
   escalated: { label: 'Escalated', appearance: 'removed' },
 };
 
+const ACTIVE = new Set<string>(['investigating', 'remediating', 'verifying', 'awaiting_approval']);
+
 export function StatusLozenge({ status }: { status?: IncidentStatus | string }) {
   const s = (status && STATUS[status as IncidentStatus]) || { label: status ?? 'Unknown', appearance: 'default' as const };
-  return (
+  const lozenge = (
     <Lozenge appearance={s.appearance} isBold>
       {s.label}
     </Lozenge>
   );
+  if (status && ACTIVE.has(status)) return <span className={status === 'awaiting_approval' ? 'no-pulse warn' : 'no-pulse'}>{lozenge}</span>;
+  return lozenge;
 }
 
 const LEVEL: Record<RemediationLevel, { label: string; appearance: Appearance; tip: string }> = {

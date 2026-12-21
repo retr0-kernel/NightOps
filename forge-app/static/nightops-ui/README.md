@@ -5,6 +5,7 @@ Vite + React 18 + TypeScript + Atlaskit + `@forge/bridge`. One bundle serves all
 | moduleKey | Surface |
 |---|---|
 | `nightops-console` (jira:globalPage) | Night Console: setup wizard, demo controls, forecast, approvals, incidents, timeline, handover |
+| `nightops-project` (jira:projectPage, once in the manifest) | Same Night Console |
 | `nightops-issue-panel` (jira:issuePanel) | Investigation view for a NightOps incident issue |
 | `nightops-handover-macro` (Confluence macro) | Latest morning handover |
 
@@ -22,6 +23,8 @@ npm run dev:live      # Vite on :3000 against the real bridge; use with `forge t
 npm run typecheck     # tsc --noEmit
 npm run build         # tsc --noEmit && vite build -> build/index.html (relative ./assets paths)
 npm run build:mock    # mock-enabled build, for static previews only; never deploy it
+npm run build:smoke   # bridge probe (no React/Atlaskit) -> build/; overwrites the real app, rebuild with `npm run build` after
+npm run dev:smoke     # the same probe on :3000, for `forge tunnel`
 ```
 
 From `forge-app/`: `npm run build:ui` runs `npm run build` here. Deploy goes through Krish (deploy etiquette).
@@ -59,6 +62,28 @@ src/
   components/ badges, SafeLink, TimelineList, HandoverSummary, common states
   surfaces/   console/ (Console, SetupWizard, panels, WorkerConnectForm), IssuePanel, HandoverMacro
 ```
+
+## Look & motion
+
+- Neon "terminal" theme in `src/styles.css`. Atlaskit `--ds-*` tokens are remapped on `body`, so buttons, lozenges, modals and flags pick up the palette whatever the host theme is. There are no web fonts or CDNs (Forge CSP): it uses a monospace system-font stack.
+- Animations use [`motion`](https://motion.dev) (`motion/react`) plus a few CSS keyframes. The effects live in `src/components/fx.tsx`:
+  - `MatrixRain`: a throttled canvas, console only, paused while the tab is hidden.
+  - `GlitchTitle`: a decrypt-in title with a glitch effect.
+  - `CountUp`: animated handover stats.
+  - `StatusBar`: the HUD clock and counters.
+  - `BootLog`: loading states.
+  - `listItemMotion`: enter/exit/reflow for incidents, approvals and the timeline.
+- Cards spring in with a stagger. Active incident statuses pulse, and the approvals card "alarms".
+- Respects `prefers-reduced-motion`: `MotionConfig reducedMotion="user"`, CSS animations are switched off and the matrix rain is hidden.
+
+## Forge iframe boot
+
+`@forge/bridge` must never load before the host-injected `globalThis.__bridge` exists: its modules call `getCallBridge()` at import time and throw.
+
+- `main.tsx` waits for `__bridge` (skipped in mock mode), enables the theme (a failure here is only logged), then lazy-loads `App`.
+- `src/api/bridge.ts` is the only place that imports `@forge/bridge`, and only through `import()`. Don't add `manualChunks` for it: rollup moves shared helpers into that chunk and the entry then imports it statically.
+- `#nightops-boot` shows boot progress or the failure message; console lines are prefixed `[nightops]`.
+- Smoke probe (`build:smoke`): shows `__bridge ready`, `view.getContext()` and `invoke("getSetupStatus")` in a `<pre>`. `SMOKE OK` means the iframe, bridge and resolver path works.
 
 ## Behaviour notes
 

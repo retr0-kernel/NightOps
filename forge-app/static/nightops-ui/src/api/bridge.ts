@@ -69,16 +69,15 @@ export async function bridgeGetContext<T>(): Promise<T> {
   });
 }
 
+/** Not serialised: polls fire several resolvers at once and one slow call must not stall the rest. */
 export async function bridgeInvoke(name: string, payload: Record<string, unknown>): Promise<unknown> {
   if (USE_MOCK) throw new Error('bridgeInvoke in mock mode');
-  return runSerial(async () => {
-    const { invoke } = await getForgeApi();
-    return withTimeout(
-      invoke(name, payload),
-      BRIDGE_TIMEOUT_MS,
-      `invoke("${name}") timed out — run forge logs in Terminal.`,
-    );
-  });
+  const { invoke } = await getForgeApi();
+  return withTimeout(
+    invoke(name, payload),
+    BRIDGE_TIMEOUT_MS,
+    `invoke("${name}") timed out — run forge logs in Terminal.`,
+  );
 }
 
 export async function bridgeOpen(url: string): Promise<void> {

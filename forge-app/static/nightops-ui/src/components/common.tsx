@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import Button from '@atlaskit/button/new';
 import SectionMessage from '@atlaskit/section-message';
-import Spinner from '@atlaskit/spinner';
+import { motion } from 'motion/react';
 import { errorMessage } from '../api/client';
+import { BootLog } from './fx';
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return (
     <div className="no-centered" role="status">
-      <Spinner size="medium" label={label} />
-      <span>{label}</span>
+      <BootLog label={label} />
     </div>
   );
 }
@@ -33,7 +33,11 @@ export function WarningBanner({ children }: { children: ReactNode }) {
 }
 
 export function EmptyBlock({ children }: { children: ReactNode }) {
-  return <div className="no-empty">{children}</div>;
+  return (
+    <motion.div className="no-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
+      {children}
+    </motion.div>
+  );
 }
 
 export function Card({
@@ -41,20 +45,31 @@ export function Card({
   actions,
   children,
   attention,
+  delay = 0,
 }: {
   title: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   attention?: boolean;
+  /** Entrance stagger, in seconds. */
+  delay?: number;
 }) {
   return (
-    <section className={attention ? 'no-card attention' : 'no-card'}>
+    <motion.section
+      className={attention ? 'no-card attention' : 'no-card'}
+      initial={{ opacity: 0, y: 18, scale: 0.98, filter: 'blur(6px)' }}
+      animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+      exit={{ opacity: 0, y: -10, scale: 0.98 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 26, delay }}
+      whileHover={{ y: -2 }}
+    >
+      <span className="no-card-sheen" aria-hidden />
       <div className="no-card-header">
         <h2 className="no-title">{title}</h2>
         {actions && <div className="no-row">{actions}</div>}
       </div>
       {children}
-    </section>
+    </motion.section>
   );
 }
 

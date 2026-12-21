@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import Button from '@atlaskit/button/new';
 import { useFlags } from '@atlaskit/flag';
-import Lozenge from '@atlaskit/lozenge';
 import Modal, { ModalBody, ModalHeader, ModalTitle, ModalTransition } from '@atlaskit/modal-dialog';
 import SectionMessage from '@atlaskit/section-message';
 import { call, errorMessage } from '../../api/client';
 import { openExternal } from '../../api/context';
 import type { ActiveIncidentRow, AuditEvent, ChaosHint, PendingApproval, SetupStatus } from '../../api/types';
 import { ErrorState, Loading } from '../../components/common';
+import { GlitchTitle, StatusBar } from '../../components/fx';
 import { isPlaceholderUrl } from '../../components/SafeLink';
 import { useAction } from '../../hooks/useAction';
 import { usePolling } from '../../hooks/usePolling';
@@ -66,8 +67,8 @@ function MainConsole({
     },
     { intervalMs: LIVE_INTERVAL_MS },
   );
-  const forecast = usePolling(() => call('getLatestForecast', {}), { enabled: false });
-  const handover = usePolling(() => call('getHandover', {}), { enabled: false });
+  const forecast = usePolling(() => call('getLatestForecast', {}), { poll: false });
+  const handover = usePolling(() => call('getHandover', {}), { poll: false });
 
   const refreshLive = live.refresh;
 
@@ -103,22 +104,33 @@ function MainConsole({
 
   return (
     <div className="no-root no-stack">
-      <div className="no-row between">
-        <div className="no-row">
-          <h1 className="no-page-title">🌙 Night Console</h1>
-          {status.workerConnected ? (
-            <Lozenge appearance="success" isBold>
-              ● Live Worker
-            </Lozenge>
-          ) : (
-            <Lozenge appearance="new" isBold>
-              Simulated
-            </Lozenge>
-          )}
-          <span className="no-subtlest">
-            {status.projectKey && `Jira ${status.projectKey}`}
-            {status.confluenceSpaceKey && ` · Confluence ${status.confluenceSpaceKey}`}
-          </span>
+      <motion.header
+        className="no-hud"
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <div className="no-stack tight" style={{ gap: 6 }}>
+          <div className="no-row" style={{ gap: 12 }}>
+            <GlitchTitle text="🌙 Night Console" />
+            {status.workerConnected ? (
+              <span className="no-chip">
+                <span className="no-live-dot" aria-hidden /> Live Worker
+              </span>
+            ) : (
+              <span className="no-chip sim">
+                <span className="no-live-dot sim" aria-hidden /> Simulated
+              </span>
+            )}
+          </div>
+          <StatusBar
+            items={[
+              ...(status.projectKey ? [{ label: 'JIRA', value: status.projectKey }] : []),
+              ...(status.confluenceSpaceKey ? [{ label: 'CONFLUENCE', value: status.confluenceSpaceKey }] : []),
+              { label: 'ACTIVE', value: live$?.incidents?.filter((i) => i.status !== 'resolved' && i.status !== 'escalated').length ?? '—' },
+              { label: 'APPROVALS', value: live$?.approvals?.length ?? '—' },
+            ]}
+          />
         </div>
         <div className="no-row">
           {!status.workerConnected && (
@@ -133,7 +145,7 @@ function MainConsole({
             Close night shift → handover
           </Button>
         </div>
-      </div>
+      </motion.header>
 
       {generate.error && (
         <SectionMessage appearance="error" title="Couldn't generate the forecast">
@@ -162,7 +174,11 @@ function MainConsole({
       {live$?.errors.approvals !== undefined && !live$.approvals ? (
         <ErrorState error={live$.errors.approvals} title="Couldn't load approvals" />
       ) : (
-        <ApprovalsPanel approvals={live$?.approvals ?? []} onChanged={() => void refreshLive()} />
+        <AnimatePresence>
+          {(live$?.approvals?.length ?? 0) > 0 && (
+            <ApprovalsPanel key="approvals" approvals={live$!.approvals!} onChanged={() => void refreshLive()} />
+          )}
+        </AnimatePresence>
       )}
 
       <div className="no-grid">

@@ -1,14 +1,18 @@
 import { createRoot } from 'react-dom/client';
 import { waitForHostBridge } from './forge-host-wait';
 import { enableTheme } from './api/context';
+import { USE_MOCK } from './api/client';
 import './styles.css';
 
 async function bootstrap() {
   const rootEl = document.getElementById('root')!;
   const bootEl = document.getElementById('nightops-boot');
   try {
-    await waitForHostBridge();
-    await enableTheme();
+    console.info('[nightops] boot', { mock: USE_MOCK, hasBridge: !!(globalThis as { __bridge?: unknown }).__bridge });
+    if (!USE_MOCK) await waitForHostBridge();
+    console.info('[nightops] host bridge ready');
+    // Theme is cosmetic: never let a slow/unsupported theme call block the app from mounting.
+    await enableTheme().catch((e) => console.warn('[nightops] theme.enable failed, continuing', e));
     if (bootEl) bootEl.textContent = 'Loading NightOps UI…';
     const { default: App } = await import('./App');
     if (bootEl) bootEl.remove();
@@ -20,7 +24,10 @@ async function bootstrap() {
       bootEl.textContent = msg;
       bootEl.setAttribute('role', 'alert');
     }
-    rootEl.innerHTML = `<p style="font:14px system-ui;padding:12px;color:#ae2e24">${msg}</p>`;
+    const p = document.createElement('p');
+    p.style.cssText = 'font:14px system-ui;padding:12px;color:#ae2e24';
+    p.textContent = msg;
+    rootEl.replaceChildren(p);
   }
 }
 

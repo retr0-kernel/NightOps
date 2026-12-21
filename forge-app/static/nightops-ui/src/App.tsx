@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { FlagsProvider } from '@atlaskit/flag';
+import { MotionConfig } from 'motion/react';
 import SectionMessage from '@atlaskit/section-message';
 import { getAppContext, MODULES, type AppContext } from './api/context';
 import { USE_MOCK } from './api/client';
 import { ErrorState, Loading } from './components/common';
+import { MatrixRain } from './components/fx';
 import Console from './surfaces/console/Console';
 import IssuePanel from './surfaces/IssuePanel';
 import HandoverMacro from './surfaces/HandoverMacro';
@@ -11,6 +13,7 @@ import HandoverMacro from './surfaces/HandoverMacro';
 function Surface({ ctx }: { ctx: AppContext }) {
   switch (ctx.moduleKey) {
     case MODULES.console:
+    case MODULES.project:
       return <Console />;
     case MODULES.issuePanel:
       return <IssuePanel issueKey={ctx.issueKey} />;
@@ -36,12 +39,11 @@ export default function App() {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <FlagsProvider>
-      {USE_MOCK && (
-        <div className="no-subtlest" style={{ padding: '4px 16px' }}>
-          Mock bridge: data is simulated in the browser.
-        </div>
-      )}
+      {/* Full-screen rain only on the console; panels and macros stay calm. */}
+      {ctx && (ctx.moduleKey === MODULES.console || ctx.moduleKey === MODULES.project) && <MatrixRain />}
+      {USE_MOCK && <div className="no-mock-banner">[MOCK] bridge offline: data is simulated in the browser.</div>}
       {error ? (
         <div className="no-root">
           <ErrorState error={error} title="Couldn't load NightOps" onRetry={() => window.location.reload()} />
@@ -52,5 +54,6 @@ export default function App() {
         <Surface ctx={ctx} />
       )}
     </FlagsProvider>
+    </MotionConfig>
   );
 }
