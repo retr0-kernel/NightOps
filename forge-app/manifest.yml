@@ -5,6 +5,12 @@ modules:
       resolver:
         function: resolver
       title: NightOps
+  jira:projectPage:
+    - key: nightops-project
+      resource: main
+      resolver:
+        function: resolver
+      title: NightOps
   jira:issuePanel:
     - key: nightops-issue-panel
       resource: main
@@ -47,18 +53,6 @@ modules:
         - nightops-list-open-incidents
         - nightops-simulate-incident
         - nightops-get-handover
-  rovo:agentConnector:
-    - key: nightops-field-agent
-      name: NightOps Field Agent
-      description: Remote assignable agent (A2A on Cloudflare Worker) for overnight incident work.
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
-      productContexts:
-        - jira
-      protocols:
-        agent2Agent:
-          version: "1.0"
-          jsonRpcTransport:
-            endpoint: nightops-a2a-endpoint
   rovo:mcp:
     - key: nightops-mcp
       name: NightOps MCP
@@ -181,16 +175,6 @@ modules:
       handler: rovo/actions.investigateService
     - key: rovo-incident-brief
       handler: rovo/actions.incidentBrief
-  endpoint:
-    - key: nightops-a2a-endpoint
-      remote: nightops-worker-remote
-      route:
-        path: /a2a/json-rpc
-      auth:
-        appSystemToken:
-          enabled: true
-        appUserToken:
-          enabled: true
   scheduledTrigger:
     - key: risk-and-handover-cron
       function: scheduled-tick
@@ -201,9 +185,6 @@ resources:
     path: static/nightops-ui/build
     tunnel:
       port: 3000
-remotes:
-  - key: nightops-worker-remote
-    baseUrl: https://nightops-demo.krish22092003.workers.dev
 app:
   runtime:
     name: nodejs24.x
@@ -239,8 +220,6 @@ permissions:
     - read:graph:issue:jira
     - read:graph:page:confluence
     - read:graph:user:atlassian
-    - read:app-user-token
-    - read:app-system-token
   external:
     fetch:
       backend:
