@@ -8,7 +8,7 @@ The first on-call engineer that knows your company's history.
 **Backend status:** [docs/BACKEND_STATUS.md](docs/BACKEND_STATUS.md)  
 **Backend deploy:** [docs/BACKEND_SETUP.md](docs/BACKEND_SETUP.md)  
 **Deploy rules:** [docs/DEPLOY_ETIQUETTE.md](docs/DEPLOY_ETIQUETTE.md)  
-**Team access (invite Aryan):** [docs/TEAM_ACCESS.md](docs/TEAM_ACCESS.md)
+**Team access (invite Aryan):** [ARYAN_DEMO_ACCESS.md](ARYAN_DEMO_ACCESS.md)
 
 **Ship:** Dec 22 afternoon (IST).  
 **Dev site:** `one-atlas-m9n5q.atlassian.net` · **Worker:** `https://nightops-demo.krish22092003.workers.dev`  
