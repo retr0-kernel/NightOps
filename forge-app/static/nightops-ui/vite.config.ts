@@ -9,9 +9,12 @@ export default defineConfig({
     outDir: 'build',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
-    // Do NOT set inlineDynamicImports: true — it merges dynamic import('@forge/bridge') into the
-    // entry chunk; @forge/bridge calls getCallBridge() at module init and breaks before __bridge exists.
-    // Do NOT manualChunks for @forge/bridge either (hoists shared code into entry). Default code-split is OK.
+    // Single JS file for Forge CDN (many async chunks have 404’d on site). Safe now: we use __bridge directly, not @forge/bridge.
+    rollupOptions: {
+      output: {
+        inlineDynamicImports: true,
+      },
+    },
   },
   // tunnel.port in manifest.yml
   server: { port: 3000, strictPort: true },
