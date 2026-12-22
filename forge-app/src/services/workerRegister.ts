@@ -6,12 +6,18 @@ import { KVS_SECRET_ALERT_HMAC } from '../storage/keys';
 import { getConfig, setConfig } from '../storage/store';
 
 const WEBTRIGGER_MODULE_KEY = 'nightops-alert-ingest';
-const ALLOWED_HOST_SUFFIX = '.webtrigger.atlassian.app';
+
+/** Dev installs use hello.atlassian-dev.net; production uses webtrigger.atlassian.app. */
+const ALLOWED_WEBTRIGGER_HOST_SUFFIXES = [
+  '.webtrigger.atlassian.app',
+  '.hello.atlassian-dev.net',
+] as const;
 
 export function isAllowedWebTriggerUrl(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.hostname.endsWith(ALLOWED_HOST_SUFFIX) && u.protocol === 'https:';
+    if (u.protocol !== 'https:') return false;
+    return ALLOWED_WEBTRIGGER_HOST_SUFFIXES.some((suffix) => u.hostname.endsWith(suffix));
   } catch {
     return false;
   }

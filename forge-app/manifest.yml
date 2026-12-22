@@ -225,3 +225,4 @@ permissions:
       backend:
         - address: "*.workers.dev"
         - address: "*.webtrigger.atlassian.app"
+        - address: "*.hello.atlassian-dev.net"

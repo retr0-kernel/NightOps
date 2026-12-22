@@ -48,10 +48,16 @@ export async function putRegistration(
   return { ok: true };
 }
 
+const ALLOWED_WEBTRIGGER_HOST_SUFFIXES = [
+  '.webtrigger.atlassian.app',
+  '.hello.atlassian-dev.net',
+] as const;
+
 export function isAllowedWebTriggerUrl(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === 'https:' && u.hostname.endsWith('.webtrigger.atlassian.app');
+    if (u.protocol !== 'https:') return false;
+    return ALLOWED_WEBTRIGGER_HOST_SUFFIXES.some((suffix) => u.hostname.endsWith(suffix));
   } catch {
     return false;
   }
