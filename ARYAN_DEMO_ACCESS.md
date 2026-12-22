@@ -5,15 +5,26 @@
 
 ---
 
-## 1. Forge app — Developer (deploy, tunnel, install)
+## 1. Forge app — Developer (deploy, tunnel, install) **REQUIRED TO SEE “DEV” NIGHTOPS**
+
+NightOps on **one-atlas** is installed from the **development** environment (`forge deploy -e development`). That shows a **Dev** badge for you (app owner).
+
+**Only Forge app contributors** (plus owners/admins in practice) can see or open a **development** install. Normal site users **will not** see NightOps under **Apps**, even if they are Site admin on Jira.
+
+**Fix for Aryan:**
 
 1. [Developer Console → NightOps](https://developer.atlassian.com/console/myapps/81abfb23-cb2b-4896-978c-98d1aa157ea9)
 2. **Contributors → Add** → `aryanempire26@gmail.com`
-3. Role: **Developer**
-4. Enable **View production logs** (and any other advanced permissions offered)
+3. Role: **Developer** (or Deployer)
+4. Enable **View production logs** if offered
+5. Aryan accepts the contributor email, then `forge login` with **that same Atlassian account**
+6. Hard refresh Jira → **Apps → NightOps** (or **Manage apps** → NightOps with DEV)
 
-Aryan: `forge login` (same email), API token https://go.atlassian.com/forge-cli-api-token  
-**Never** `forge register` — keep shared `app.id` in `manifest.yml`.
+If he still can’t see it: confirm **Jira product access** on one-atlas and that he’s not logged into a different Atlassian email.
+
+**Judges / everyone on site (no DEV):** deploy to **production**, enable **Distribution → Sharing**, install production on the site ([Forge distribute docs](https://developer.atlassian.com/platform/forge/distribute-your-apps/)).
+
+Aryan: API token https://go.atlassian.com/forge-cli-api-token · **Never** `forge register`.
 
 ---
 
