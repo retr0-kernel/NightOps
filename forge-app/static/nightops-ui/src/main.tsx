@@ -1,6 +1,5 @@
 import { createRoot } from 'react-dom/client';
 import { waitForHostBridge } from './forge-host-wait';
-import { enableTheme } from './api/context';
 import { USE_MOCK } from './api/client';
 import './styles.css';
 
@@ -11,7 +10,8 @@ async function bootstrap() {
     console.info('[nightops] boot', { mock: USE_MOCK, hasBridge: !!(globalThis as { __bridge?: unknown }).__bridge });
     if (!USE_MOCK) await waitForHostBridge();
     console.info('[nightops] host bridge ready');
-    // Theme is cosmetic: never let a slow/unsupported theme call block the app from mounting.
+    // Load context only after __bridge exists (it pulls our bridge wrapper → dynamic @forge/bridge).
+    const { enableTheme } = await import('./api/context');
     await enableTheme().catch((e) => console.warn('[nightops] theme.enable failed, continuing', e));
     if (bootEl) bootEl.textContent = 'Loading NightOps UI…';
     const { default: App } = await import('./App');
